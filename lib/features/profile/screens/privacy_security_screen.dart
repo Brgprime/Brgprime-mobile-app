@@ -1,10 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
-import 'privacy/change_password_screen.dart';
-import 'privacy/two_factor_auth_screen.dart';
-import 'privacy/profile_privacy_screen.dart';
-import 'privacy/data_management_screen.dart';
-import 'privacy/delete_account_screen.dart';
 
 class PrivacySecurityScreen extends StatefulWidget {
   const PrivacySecurityScreen({super.key});
@@ -14,190 +9,202 @@ class PrivacySecurityScreen extends StatefulWidget {
 }
 
 class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
-  bool _biometricEnabled = true;
-  bool _locationEnabled = true;
+  final _current = TextEditingController();
+  final _new = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _obscureCurrent = true;
+  bool _profileVisibility = true;
+  bool _emailNotif = true;
+  bool _smsNotif = false;
+  bool _twoFactor = false;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _new.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  void _updatePassword() {
+    if (_new.text.length < 8) {
+      _toast('Password must be at least 8 characters.');
+      return;
+    }
+    if (_new.text != _confirm.text) {
+      _toast('Passwords do not match.');
+      return;
+    }
+    _toast('Password updated successfully!');
+    _current.clear();
+    _new.clear();
+    _confirm.clear();
+  }
+
+  void _toast(String m) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(m)));
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text(
-          'Privacy & Security',
-          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Change Password',
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.secondary)),
+              const SizedBox(height: 16),
+              _pwField('Current Password', _current,
+                  obscure: _obscureCurrent,
+                  toggle: () =>
+                      setState(() => _obscureCurrent = !_obscureCurrent)),
+              _pwField('New Password', _new, hint: 'Min 8 characters'),
+              _pwField('Confirm New Password', _confirm,
+                  hint: 'Repeat new password'),
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 52,
+                width: double.infinity,
+                child: ElevatedButton(
+                    onPressed: _updatePassword,
+                    child: const Text('Update Password')),
+              ),
+            ],
+          ),
         ),
-        elevation: 0,
-        backgroundColor: AppColors.white,
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
+        const SizedBox(height: 16),
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('PRIVACY SETTINGS',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1,
+                      color: AppColors.textSecondary)),
+              const SizedBox(height: 6),
+              _toggle('Profile Visibility', 'Allow others to find your profile',
+                  _profileVisibility, (v) => setState(() => _profileVisibility = v)),
+              _toggle('Email Notifications', 'Receive email alerts for inquiries',
+                  _emailNotif, (v) => setState(() => _emailNotif = v)),
+              _toggle('SMS Notifications', 'Receive SMS for important updates',
+                  _smsNotif, (v) => setState(() => _smsNotif = v)),
+              _toggle('Two-Factor Authentication',
+                  'Add extra security to your account', _twoFactor,
+                  (v) => setState(() => _twoFactor = v)),
+            ],
+          ),
         ),
-      ),
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-              child: Text(
-                'Security',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Danger Zone',
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.error)),
+              const SizedBox(height: 8),
+              const Text(
+                  'Permanently delete your account and all associated data. This action cannot be undone.',
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: OutlinedButton(
+                  onPressed: () {},
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.error,
+                      side: const BorderSide(color: AppColors.error)),
+                  child: const Text('Delete Account'),
                 ),
               ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _card({required Widget child}) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: const [
+            BoxShadow(color: AppColors.cardShadow, blurRadius: 16, offset: Offset(0, 2)),
+          ],
+        ),
+        child: child,
+      );
+
+  Widget _pwField(String label, TextEditingController c,
+      {String? hint, bool obscure = true, VoidCallback? toggle}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: AppColors.secondary)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: c,
+            obscureText: obscure,
+            decoration: InputDecoration(
+              hintText: hint,
+              prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: toggle != null
+                  ? IconButton(
+                      icon: Icon(obscure
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined),
+                      onPressed: toggle)
+                  : null,
             ),
           ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverToBoxAdapter(
-              child: Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.border)),
-                child: Column(
-                  children: [
-                    _buildTile(context, Icons.lock_outline, 'Change Password', 'Update your account password regularly'),
-                    _buildDivider(),
-                    _buildTile(context, Icons.fingerprint, 'Biometric Lock', 'Use fingerprint or face recognition', 
-                      trailing: Switch(
-                        value: _biometricEnabled, 
-                        activeThumbColor: AppColors.primary, 
-                        onChanged: (v) => setState(() => _biometricEnabled = v),
-                      )),
-                    _buildDivider(),
-                    _buildTile(context, Icons.security_outlined, 'Two-Factor Authentication', 'Add an extra layer of security'),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 32, 24, 8),
-              child: Text(
-                'Privacy',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverToBoxAdapter(
-              child: Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.border)),
-                child: Column(
-                  children: [
-                    _buildTile(context, Icons.visibility_outlined, 'Profile Privacy', 'Manage who can see your activity'),
-                    _buildDivider(),
-                    _buildTile(context, Icons.location_on_outlined, 'Location Services', 'Manage search results near you',
-                      trailing: Switch(
-                        value: _locationEnabled, 
-                        activeThumbColor: AppColors.primary, 
-                        onChanged: (v) => setState(() => _locationEnabled = v),
-                      )),
-                    _buildDivider(),
-                    _buildTile(context, Icons.history, 'Search History', 'Clear or manage your recent searches'),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 32, 24, 8),
-              child: Text(
-                'Data & Support',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverToBoxAdapter(
-              child: Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.border)),
-                child: Column(
-                  children: [
-                    _buildTile(context, Icons.download_outlined, 'Download Your Data', 'Get a copy of your account information'),
-                    _buildDivider(),
-                    _buildTile(context, Icons.delete_outline, 'Delete Account', 'Permanently remove your account and data', color: AppColors.error),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 100)),
         ],
       ),
     );
   }
 
-  Widget _buildDivider() => const Divider(height: 1, indent: 64, color: AppColors.border);
-
-  Widget _buildTile(BuildContext context, IconData icon, String title, String subtitle, {Widget? trailing, Color? color}) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      leading: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: (color ?? AppColors.primary).withOpacity(0.1),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: color ?? AppColors.primary, size: 22),
-      ),
-      title: Text(
-        title,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-      ),
-      trailing: trailing ?? const Icon(Icons.chevron_right, size: 20, color: AppColors.textSecondary),
-      onTap: () {
-        if (trailing != null) return; // Switches handle their own taps
-        
-        if (title == 'Change Password') {
-          Navigator.push(context, MaterialPageRoute(builder: (context) => const ChangePasswordScreen()));
-        } else if (title == 'Two-Factor Authentication') {
-          Navigator.push(context, MaterialPageRoute(builder: (context) => const TwoFactorAuthScreen()));
-        } else if (title == 'Profile Privacy') {
-          Navigator.push(context, MaterialPageRoute(builder: (context) => const ProfilePrivacyScreen()));
-        } else if (title == 'Download Your Data') {
-          Navigator.push(context, MaterialPageRoute(builder: (context) => const DataManagementScreen()));
-        } else if (title == 'Delete Account') {
-          Navigator.push(context, MaterialPageRoute(builder: (context) => const DeleteAccountScreen()));
-        } else if (title == 'Search History') {
-          _showClearHistoryDialog();
-        }
-      },
-    );
-  }
-
-  void _showClearHistoryDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear Search History?'),
-        content: const Text('This will remove all your recent searches across all devices.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(context), 
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Clear History'),
+  Widget _toggle(String title, String subtitle, bool value, ValueChanged<bool> onChanged) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.secondary)),
+                Text(subtitle,
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textSecondary)),
+              ],
+            ),
           ),
+          Switch(value: value, onChanged: onChanged),
         ],
       ),
     );

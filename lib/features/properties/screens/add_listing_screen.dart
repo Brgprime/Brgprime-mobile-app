@@ -1,12 +1,15 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:uuid/uuid.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
-import '../../../core/providers/property_provider.dart';
 import '../../../core/models/property.dart';
+import '../../../core/providers/property_provider.dart';
+import '../../../core/providers/subscription_provider.dart';
 
 class AddListingScreen extends StatefulWidget {
   const AddListingScreen({super.key});
@@ -16,773 +19,570 @@ class AddListingScreen extends StatefulWidget {
 }
 
 class _AddListingScreenState extends State<AddListingScreen> {
-  final _formKey = GlobalKey<FormState>();
-  bool _isLoading = false;
-  final ImagePicker _picker = ImagePicker();
-  List<XFile> _selectedImages = [];
+  final _title = TextEditingController();
+  final _address = TextEditingController();
+  final _price = TextEditingController();
+  final _size = TextEditingController();
+  final _beds = TextEditingController();
+  final _baths = TextEditingController();
+  final _year = TextEditingController();
+  final _serviceCharge = TextEditingController();
+  final _description = TextEditingController();
 
-  // Listing type
   ListingType _listingType = ListingType.rent;
-
-  // Property type
   PropertyType _propertyType = PropertyType.apartment;
-
-  // Form controllers
-  final _titleController = TextEditingController();
-  final _priceController = TextEditingController();
-  final _addressController = TextEditingController();
-  final _descController = TextEditingController();
-  final _bedroomsController = TextEditingController();
-  final _bathroomsController = TextEditingController();
-  final _sizeController = TextEditingController();
-  final _yearBuiltController = TextEditingController();
-  final _tenureController = TextEditingController();
-  final _serviceChargeController = TextEditingController();
-
-  // Furnishing
-  String _furnishingStatus = 'Unfurnished';
-  final _furnishingOptions = ['Unfurnished', 'Semi-furnished', 'Fully Furnished'];
-
-  // Condition
-  String _propertyCondition = 'New';
-  final _conditionOptions = ['New', 'Renovated', 'Well-maintained', 'Need Repairs'];
-
-  // Amenities
+  String _furnishing = 'Unfurnished';
+  String _condition = 'Good';
   final Set<String> _amenities = {};
-  static const _allAmenities = [
-    'Swimming Pool', 'Gym', 'Generator', 'Security', 'CCTV',
-    'Parking', 'Boys Quarters', 'Elevator', 'Water Treatment',
-    'Internet / Fibre', 'Air Conditioning', 'Prepaid Meter',
+  final List<String> _photos = [];
+  String _contact = 'Call';
+  bool _premium = false;
+  bool _boost = false;
+  bool _publishing = false;
+
+  static const _listingTypes = [
+    ['For Rent', ListingType.rent],
+    ['For Sale', ListingType.sale],
+    ['For Lease', ListingType.lease],
+    ['Shortlet', ListingType.shortlet],
+    ['Commercial Rent', ListingType.commercialRent],
+    ['Commercial Sale', ListingType.commercialSale],
+    ['Land for Sale', ListingType.land],
+    ['Land for Lease', ListingType.landLease],
+    ['Joint Venture', ListingType.jointVenture],
   ];
+
+  static const _propertyTypes = [
+    ['Apartment', PropertyType.apartment],
+    ['House', PropertyType.house],
+    ['Duplex', PropertyType.duplex],
+    ['Bungalow', PropertyType.bungalow],
+    ['Terrace', PropertyType.terrace],
+    ['Penthouse', PropertyType.penthouse],
+    ['Studio', PropertyType.studio],
+    ['Self Contain', PropertyType.selfContain],
+    ['Mini Flat', PropertyType.miniFlat],
+    ['Commercial', PropertyType.commercial],
+    ['Land', PropertyType.land],
+    ['Other', PropertyType.other],
+  ];
+
+  static const _amenityOptions = [
+    'Swimming Pool', 'Gym', 'Generator', 'Security', 'CCTV', 'Parking',
+    'Boys Quarters', 'Elevator', 'Water Treatment', 'Internet/Fibre',
+    'Air Conditioning', 'Prepaid Meter'
+  ];
+  static const _conditions = ['New', 'Excellent', 'Good', 'Fair', 'Needs Renovation'];
+
+  bool get _isLandOrCommercial =>
+      _propertyType == PropertyType.land ||
+      _propertyType == PropertyType.commercial;
 
   @override
   void dispose() {
-    _titleController.dispose();
-    _priceController.dispose();
-    _addressController.dispose();
-    _descController.dispose();
-    _bedroomsController.dispose();
-    _bathroomsController.dispose();
-    _sizeController.dispose();
-    _yearBuiltController.dispose();
-    _tenureController.dispose();
-    _serviceChargeController.dispose();
+    for (final c in [_title, _address, _price, _size, _beds, _baths, _year, _serviceCharge, _description]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  String get _priceSuffix {
-    switch (_listingType) {
-      case ListingType.rent:
-      case ListingType.lease:
-      case ListingType.commercialRent:
-        return '/yr';
-      case ListingType.shortlet:
-        return '/night';
-      default:
-        return '';
+  Future<void> _addPhoto() async {
+    if (_photos.length >= 10) return;
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (picked != null) setState(() => _photos.add(picked.path));
+  }
+
+  void _toast(String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> _publish() async {
+    if (_title.text.isEmpty || _address.text.isEmpty || _price.text.isEmpty) {
+      _toast('Please fill in all required fields.');
+      return;
     }
-  }
-
-  String get _priceHint {
-    switch (_listingType) {
-      case ListingType.rent:      return 'e.g. 2,500,000  (annual rent)';
-      case ListingType.sale:      return 'e.g. 120,000,000 (asking price)';
-      case ListingType.lease:     return 'e.g. 3,000,000  (annual lease)';
-      case ListingType.shortlet:  return 'e.g. 150,000  (per night)';
-      case ListingType.commercialRent: return 'e.g. 12,000,000  (per annum)';
-      case ListingType.commercialSale: return 'e.g. 250,000,000 (asking price)';
-      case ListingType.land:      return 'e.g. 85,000,000 (asking price)';
-      case ListingType.landLease: return 'e.g. 5,000,000 (per annum)';
-      case ListingType.jointVenture: return 'Negotiable / Specify terms';
+    final propStore = context.read<PropertyProvider>();
+    final sub = context.read<SubscriptionProvider>();
+    final myCount = propStore.myListings.length;
+    if (!sub.canPostListing(myCount)) {
+      _showLimitModal(sub);
+      return;
     }
+    setState(() => _publishing = true);
+    if (_premium) await sub.usePremium();
+    if (_boost) await sub.useBoost();
+    await Future.delayed(const Duration(milliseconds: 1200));
+    final price = double.tryParse(_price.text.replaceAll(',', '')) ?? 0;
+    await propStore.addListing(Property(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      title: _title.text,
+      address: _address.text,
+      description: _description.text,
+      price: price,
+      listingType: _listingType,
+      propertyType: _propertyType,
+      bedrooms: int.tryParse(_beds.text) ?? 0,
+      bathrooms: int.tryParse(_baths.text) ?? 0,
+      size: double.tryParse(_size.text),
+      yearBuilt: int.tryParse(_year.text),
+      furnishingStatus: _furnishing,
+      propertyCondition: _condition,
+      amenities: _amenities.toList(),
+      images: _photos.isNotEmpty ? _photos : ['/properties/p10.jpeg'],
+      isRecentlyPosted: true,
+      isVerified: false,
+      isPremium: _premium,
+      isBoosted: _boost,
+      createdAt: DateTime.now(),
+    ));
+    if (!mounted) return;
+    _toast('Listing published successfully!');
+    await Future.delayed(const Duration(milliseconds: 800));
+    if (mounted) context.go('/my-listings');
   }
 
-  bool get _showBedBath =>
-      _listingType != ListingType.land &&
-      _listingType != ListingType.landLease &&
-      _listingType != ListingType.jointVenture &&
-      _propertyType != PropertyType.land &&
-      _propertyType != PropertyType.commercial;
-
-  void _pickImages() async {
-    final List<XFile> images = await _picker.pickMultiImage();
-    if (images.isNotEmpty) {
-      setState(() {
-        _selectedImages.addAll(images);
-        if (_selectedImages.length > 10) {
-          _selectedImages = _selectedImages.sublist(0, 10);
-        }
-      });
-    }
-  }
-
-  void _removeImage(int index) {
-    setState(() {
-      _selectedImages.removeAt(index);
-    });
-  }
-
-  void _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    
-    setState(() => _isLoading = true);
-    
-    try {
-      final propertyProvider = Provider.of<PropertyProvider>(context, listen: false);
-      
-      final property = Property(
-        id: const Uuid().v4(),
-        title: _titleController.text,
-        address: _addressController.text,
-        description: _descController.text,
-        price: double.parse(_priceController.text.replaceAll(',', '')),
-        listingType: _listingType,
-        propertyType: _propertyType,
-        bedrooms: _showBedBath ? int.parse(_bedroomsController.text.isEmpty ? '0' : _bedroomsController.text) : 0,
-        bathrooms: _showBedBath ? int.parse(_bathroomsController.text.isEmpty ? '1' : _bathroomsController.text) : 0,
-        size: _sizeController.text.isNotEmpty ? double.tryParse(_sizeController.text) : null,
-        yearBuilt: _yearBuiltController.text.isNotEmpty ? int.tryParse(_yearBuiltController.text) : null,
-        furnishingStatus: _furnishingStatus,
-        propertyCondition: _propertyCondition,
-        amenities: _amenities.toList(),
-        images: _selectedImages.map((e) => e.path).toList(), // In a real app, these would be uploaded URLs
-        createdAt: DateTime.now(),
-        isRecentlyPosted: true,
-        isVerified: false,
-      );
-
-      await propertyProvider.addListing(property);
-
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ Listing published successfully!'),
-            backgroundColor: AppColors.success,
+  void _showLimitModal(SubscriptionProvider sub) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Listing Limit Reached'),
+        content: Text(
+            'Your ${sub.plan.name} allows up to ${sub.listingLimit} listings. Upgrade to publish more properties.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Maybe later',
+                  style: TextStyle(color: AppColors.textSecondary))),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              context.go('/subscriptions');
+            },
+            style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
+            child: const Text('View Plans'),
           ),
-        );
-        Navigator.pop(context);
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ Error publishing listing: $e'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
-    }
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.secondary,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'Add New Listing',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: AppColors.white,
+    final sub = context.watch<SubscriptionProvider>();
+    final myCount = context.watch<PropertyProvider>().myListings.length;
+    final full = myCount >= sub.listingLimit;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      children: [
+        const Text('Post a Listing',
+            style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                color: AppColors.secondary)),
+        const Text('Fill in the details to publish your property',
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: (full ? AppColors.error : AppColors.success)
+                    .withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20),
               ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              'Save Draft',
-              style: TextStyle(
-                color: AppColors.white.withOpacity(0.85),
-                fontWeight: FontWeight.w500,
+              child: Row(
+                children: [
+                  Icon(Icons.layers_outlined,
+                      size: 16,
+                      color: full ? AppColors.error : AppColors.success),
+                  const SizedBox(width: 6),
+                  Text('$myCount/${sub.listingLimit} listings',
+                      style: TextStyle(
+                          color: full ? AppColors.error : AppColors.success,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13)),
+                ],
               ),
             ),
+            const Spacer(),
+            OutlinedButton(
+              onPressed: () => _toast('Draft saved successfully.'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+              child: const Text('Save Draft'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _section('Listing Type', 'How do you want to list this property?', [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _listingTypes.map((t) {
+              final active = _listingType == t[1];
+              return _chip(t[0] as String, active,
+                  () => setState(() => _listingType = t[1] as ListingType));
+            }).toList(),
           ),
+        ]),
+        const SizedBox(height: 16),
+        _section('Property Details', null, [
+          _label('Listing Title', required: true),
+          TextField(
+              controller: _title,
+              decoration: const InputDecoration(
+                  hintText: 'e.g. Modern 3-Bedroom Apartment in Gwarinpa')),
+          const SizedBox(height: 14),
+          _label('Property Type', required: true),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _propertyTypes.map((t) {
+              final active = _propertyType == t[1];
+              return _chip(t[0] as String, active,
+                  () => setState(() => _propertyType = t[1] as PropertyType));
+            }).toList(),
+          ),
+          const SizedBox(height: 14),
+          _label('Full Address', required: true),
+          TextField(
+              controller: _address,
+              decoration: const InputDecoration(
+                  hintText: 'e.g. 14 Admiralty Way, Lekki, Lagos')),
+          const SizedBox(height: 14),
+          _label('Price (₦)', required: true),
+          TextField(
+            controller: _price,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (v) {
+              final digits = v.replaceAll(',', '');
+              if (digits.isEmpty) return;
+              final f = NumberFormat.decimalPattern()
+                  .format(int.parse(digits));
+              _price.value = TextEditingValue(
+                  text: f,
+                  selection: TextSelection.collapsed(offset: f.length));
+            },
+            decoration: const InputDecoration(prefixText: '₦ ', hintText: '2,500,000'),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+                _listingType == ListingType.shortlet
+                    ? 'Charged per night'
+                    : _listingType.priceSuffix == '/yr'
+                        ? 'Charged per yr'
+                        : 'Total sale / asking price',
+                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          ),
+          const SizedBox(height: 14),
+          _label('Size (m²)'),
+          TextField(
+              controller: _size,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(hintText: '150')),
+          if (!_isLandOrCommercial) ...[
+            const SizedBox(height: 14),
+            _label('Bedrooms'),
+            TextField(
+                controller: _beds,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(hintText: '3')),
+            const SizedBox(height: 14),
+            _label('Bathrooms'),
+            TextField(
+                controller: _baths,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(hintText: '2')),
+            const SizedBox(height: 14),
+            _label('Year Built'),
+            TextField(
+                controller: _year,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(hintText: '2020')),
+          ],
+          const SizedBox(height: 14),
+          _label('Furnishing'),
+          DropdownButtonFormField<String>(
+            initialValue: _furnishing,
+            items: const ['Fully Furnished', 'Semi-Furnished', 'Unfurnished']
+                .map((f) => DropdownMenuItem(value: f, child: Text(f)))
+                .toList(),
+            onChanged: (v) => setState(() => _furnishing = v!),
+          ),
+          const SizedBox(height: 14),
+          _label('Condition'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _conditions
+                .map((c) => _chip(c, _condition == c,
+                    () => setState(() => _condition = c)))
+                .toList(),
+          ),
+          if (_listingType.isRental) ...[
+            const SizedBox(height: 14),
+            _label('Service Charge (₦/yr)'),
+            TextField(
+                controller: _serviceCharge,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                    prefixText: '₦ ', hintText: '200,000')),
+          ],
+        ]),
+        const SizedBox(height: 16),
+        _section('Description',
+            'Describe the property — highlights, nearby landmarks, selling points', [
+          TextField(
+            controller: _description,
+            maxLines: 5,
+            maxLength: 1000,
+            decoration: const InputDecoration(
+                hintText:
+                    'e.g. Stunning 3-bedroom apartment in the heart of Lekki Phase 1, with sweeping lagoon views...'),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        _section('Amenities', 'Select all that apply', [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _amenityOptions.map((a) {
+              final active = _amenities.contains(a);
+              return _chip(a, active, () {
+                setState(() {
+                  active ? _amenities.remove(a) : _amenities.add(a);
+                });
+              });
+            }).toList(),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        _section('Photos & Media',
+            'JPG or PNG · Max 5MB each · First photo is the cover', [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ..._photos.asMap().entries.map((e) => Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.file(File(e.value),
+                            width: 88, height: 88, fit: BoxFit.cover),
+                      ),
+                      Positioned(
+                        top: 2,
+                        right: 2,
+                        child: GestureDetector(
+                          onTap: () => setState(() => _photos.removeAt(e.key)),
+                          child: const CircleAvatar(
+                            radius: 11,
+                            backgroundColor: AppColors.error,
+                            child: Icon(Icons.close, size: 14, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )),
+              GestureDetector(
+                onTap: _addPhoto,
+                child: Container(
+                  width: 88,
+                  height: 88,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                        color: AppColors.border,
+                        style: BorderStyle.solid),
+                  ),
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add, color: AppColors.textSecondary),
+                      Text('Add Photo',
+                          style: TextStyle(
+                              fontSize: 11, color: AppColors.textSecondary)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ]),
+        const SizedBox(height: 16),
+        _section('Contact Preference', null, [
+          Row(
+            children: [
+              _contactBtn(Icons.call, 'Call'),
+              const SizedBox(width: 10),
+              _contactBtn(Icons.chat_bubble_outline, 'WhatsApp'),
+              const SizedBox(width: 10),
+              _contactBtn(Icons.mail_outline, 'Email'),
+            ],
+          ),
+        ]),
+        if (sub.isPaid) ...[
+          const SizedBox(height: 16),
+          _section('Boost Visibility', null, [
+            _boostToggle('Premium Listing', '${sub.premiumRemaining} left',
+                AppColors.warning, _premium, sub.premiumRemaining > 0,
+                (v) => setState(() => _premium = v)),
+            const SizedBox(height: 10),
+            _boostToggle('Listing Boost', '${sub.boostsRemaining} left',
+                AppColors.success, _boost, sub.boostsRemaining > 0,
+                (v) => setState(() => _boost = v)),
+          ]),
+        ],
+        const SizedBox(height: 20),
+        SizedBox(
+          height: 54,
+          child: ElevatedButton.icon(
+            onPressed: _publishing ? null : _publish,
+            icon: _publishing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white))
+                : const Icon(Icons.check_circle_outline),
+            label: const Text('Publish Listing'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _section(String title, String? subtitle, List<Widget> children) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(color: AppColors.cardShadow, blurRadius: 16, offset: Offset(0, 2)),
         ],
       ),
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.secondary)),
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(subtitle,
+                  style: const TextStyle(
+                      fontSize: 13, color: AppColors.textSecondary)),
+            ),
+          const SizedBox(height: 14),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  Widget _label(String text, {bool required = false}) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text.rich(TextSpan(
+          text: text,
+          style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              color: AppColors.secondary),
+          children: required
+              ? const [TextSpan(text: ' *', style: TextStyle(color: AppColors.error))]
+              : null,
+        )),
+      );
+
+  Widget _chip(String label, bool active, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        decoration: BoxDecoration(
+          color: active ? AppColors.primary : AppColors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: active ? AppColors.primary : AppColors.border),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                color: active ? Colors.white : AppColors.textSecondary,
+                fontWeight: FontWeight.w500,
+                fontSize: 13)),
+      ),
+    );
+  }
+
+  Widget _contactBtn(IconData icon, String label) {
+    final active = _contact == label;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _contact = label),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: active ? AppColors.primary.withValues(alpha: 0.08) : AppColors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+                color: active ? AppColors.primary : AppColors.border),
+          ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-
-              // ── LISTING TYPE ────────────────────────────────────────────
-              _SectionCard(
-                title: 'Listing Type',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'What are you doing with this property?',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: ListingType.values.map((type) {
-                        final selected = _listingType == type;
-                        return GestureDetector(
-                          onTap: () => setState(() => _listingType = type),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: selected ? AppColors.primary : AppColors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: selected ? AppColors.primary : AppColors.border,
-                              ),
-                            ),
-                            child: Text(
-                              type.displayName,
-                              style: TextStyle(
-                                color: selected ? AppColors.white : AppColors.textPrimary,
-                                fontWeight: FontWeight.w500,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // ── PROPERTY DETAILS ────────────────────────────────────────
-              _SectionCard(
-                title: 'Property Details',
-                child: Column(
-                  children: [
-                    _FormField(
-                      label: 'Property Title',
-                      hint: 'e.g. Luxury 3 Bedroom Apartment, Lekki',
-                      controller: _titleController,
-                      validator: (v) => v == null || v.isEmpty ? 'Title is required' : null,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Property Type chips
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Property Type',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                            ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: PropertyType.values.map((type) {
-                        final sel = _propertyType == type;
-                        return ChoiceChip(
-                          label: Text(type.displayName),
-                          selected: sel,
-                          onSelected: (_) => setState(() => _propertyType = type),
-                          selectedColor: AppColors.primary,
-                          labelStyle: TextStyle(
-                            color: sel ? AppColors.white : AppColors.textPrimary,
-                            fontSize: 12,
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 16),
-
-                    _FormField(
-                      label: 'Address / Location',
-                      hint: 'e.g. 12 Admiralty Way, Lekki Phase 1, Lagos',
-                      controller: _addressController,
-                      validator: (v) => v == null || v.isEmpty ? 'Address is required' : null,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Price row
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(
-                          child: _FormField(
-                            label: 'Price (₦)',
-                            hint: _priceHint,
-                            controller: _priceController,
-                            keyboardType: TextInputType.number,
-                            validator: (v) => v == null || v.isEmpty ? 'Price is required' : null,
-                          ),
-                        ),
-                        if (_priceSuffix.isNotEmpty) ...[
-                          const SizedBox(width: 12),
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 2),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.primary.withOpacity(0.3)),
-                              ),
-                              child: Text(
-                                _priceSuffix,
-                                style: const TextStyle(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Size
-                    _FormField(
-                      label: 'Size (sqm) — optional',
-                      hint: 'e.g. 250',
-                      controller: _sizeController,
-                      keyboardType: TextInputType.number,
-                    ),
-
-                    // Bed / Bath (hide for land / commercial)
-                    if (_showBedBath) ...[
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _FormField(
-                              label: 'Bedrooms',
-                              hint: '3',
-                              controller: _bedroomsController,
-                              keyboardType: TextInputType.number,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: _FormField(
-                              label: 'Bathrooms',
-                              hint: '2',
-                              controller: _bathroomsController,
-                              keyboardType: TextInputType.number,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _FormField(
-                            label: 'Year Built',
-                            hint: 'e.g. 2022',
-                            controller: _yearBuiltController,
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Furnishing',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textPrimary,
-                                    ),
-                              ),
-                              const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                decoration: BoxDecoration(
-                                  color: AppColors.background,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: AppColors.border),
-                                ),
-                                child: DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: _furnishingStatus,
-                                    isExpanded: true,
-                                    icon: const Icon(Icons.keyboard_arrow_down),
-                                    onChanged: (v) =>
-                                        setState(() => _furnishingStatus = v!),
-                                    items: _furnishingOptions
-                                        .map((o) => DropdownMenuItem(
-                                              value: o,
-                                              child: Text(o,
-                                                  style: const TextStyle(fontSize: 14)),
-                                            ))
-                                        .toList(),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    if (_listingType.isRental) ...[
-                      const SizedBox(height: 16),
-                      _FormField(
-                        label: 'Service Charge (₦) — optional',
-                        hint: 'e.g. 500,000 per annum',
-                        controller: _serviceChargeController,
-                        keyboardType: TextInputType.number,
-                      ),
-                    ],
-
-                    if (_listingType.isSale) ...[
-                      const SizedBox(height: 16),
-                      _FormField(
-                        label: 'Property Tenure / Title',
-                        hint: 'e.g. Governor\'s Consent, C of O, Freehold',
-                        controller: _tenureController,
-                      ),
-                    ],
-
-                    const SizedBox(height: 16),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Property Condition',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
-                              ),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _conditionOptions.map((c) {
-                            final sel = _propertyCondition == c;
-                            return ChoiceChip(
-                              label: Text(c),
-                              selected: sel,
-                              onSelected: (_) => setState(() => _propertyCondition = c),
-                              selectedColor: AppColors.primary,
-                              labelStyle: TextStyle(
-                                color: sel ? AppColors.white : AppColors.textPrimary,
-                                fontSize: 12,
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // ── DESCRIPTION ─────────────────────────────────────────────
-              _SectionCard(
-                title: 'Description',
-                child: _FormField(
-                  label: 'Describe the property',
-                  hint: 'Highlight key features, recent renovations, proximity to landmarks, etc.',
-                  controller: _descController,
-                  maxLines: 5,
-                  validator: (v) => v == null || v.isEmpty ? 'Description is required' : null,
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // ── AMENITIES ───────────────────────────────────────────────
-              _SectionCard(
-                title: 'Amenities & Features',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Select all that apply',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _allAmenities.map((a) {
-                        final sel = _amenities.contains(a);
-                        return FilterChip(
-                          label: Text(a),
-                          selected: sel,
-                          onSelected: (v) => setState(() {
-                            v ? _amenities.add(a) : _amenities.remove(a);
-                          }),
-                          selectedColor: AppColors.secondary.withOpacity(0.12),
-                          checkmarkColor: AppColors.secondary,
-                          labelStyle: TextStyle(
-                            color: sel ? AppColors.secondary : AppColors.textSecondary,
-                            fontSize: 12,
-                            fontWeight: sel ? FontWeight.w600 : FontWeight.normal,
-                          ),
-                          side: BorderSide(
-                            color: sel ? AppColors.secondary : AppColors.border,
-                          ),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // ── MEDIA SECTION ───────────────────────────────────────────
-              _SectionCard(
-                title: 'Photos & Media',
-                child: Column(
-                  children: [
-                    if (_selectedImages.isNotEmpty) ...[
-                      SizedBox(
-                        height: 100,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _selectedImages.length,
-                          itemBuilder: (context, index) {
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 10),
-                              child: Stack(
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: Image.file(
-                                      File(_selectedImages[index].path),
-                                      width: 100,
-                                      height: 100,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                  Positioned(
-                                    top: 4,
-                                    right: 4,
-                                    child: GestureDetector(
-                                      onTap: () => _removeImage(index),
-                                      child: Container(
-                                        padding: const EdgeInsets.all(2),
-                                        decoration: const BoxDecoration(
-                                          color: Colors.black54,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(
-                                          Icons.close,
-                                          size: 16,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    GestureDetector(
-                      onTap: _pickImages,
-                      child: Container(
-                        height: 120,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: AppColors.background,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.primary.withOpacity(0.4),
-                            style: BorderStyle.solid,
-                          ),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.add_photo_alternate_outlined,
-                                size: 36, color: AppColors.primary.withOpacity(0.7)),
-                            const SizedBox(height: 8),
-                            Text(
-                              _selectedImages.isEmpty ? 'Tap to upload photos' : 'Add more photos',
-                              style: const TextStyle(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            Text(
-                              'JPG, PNG — ${_selectedImages.length}/10 photos',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textLight,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 28),
-
-              // ── SUBMIT ───────────────────────────────────────────────────
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(color: AppColors.white, strokeWidth: 2),
-                        )
-                      : const Text(
-                          'Publish Listing',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 32),
+              Icon(icon,
+                  size: 20,
+                  color: active ? AppColors.primary : AppColors.textSecondary),
+              const SizedBox(height: 4),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: active ? AppColors.primary : AppColors.textSecondary)),
             ],
           ),
         ),
       ),
     );
   }
-}
 
-// ── Reusable section card ─────────────────────────────────────────────────────
-class _SectionCard extends StatelessWidget {
-  final String title;
-  final Widget child;
-
-  const _SectionCard({required this.title, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _boostToggle(String title, String remaining, Color color, bool value,
+      bool enabled, ValueChanged<bool> onChanged) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.cardShadow,
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
+          Icon(Icons.star, color: color, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.secondary)),
+                Text(remaining,
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textSecondary)),
+              ],
+            ),
           ),
-          const SizedBox(height: 14),
-          child,
+          Switch(
+            value: value,
+            onChanged: enabled ? onChanged : null,
+            activeThumbColor: color,
+          ),
         ],
       ),
-    );
-  }
-}
-
-// ── Reusable form field ───────────────────────────────────────────────────────
-class _FormField extends StatelessWidget {
-  final String label;
-  final String hint;
-  final TextEditingController? controller;
-  final String? Function(String?)? validator;
-  final TextInputType keyboardType;
-  final int maxLines;
-
-  const _FormField({
-    required this.label,
-    required this.hint,
-    this.controller,
-    this.validator,
-    this.keyboardType = TextInputType.text,
-    this.maxLines = 1,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: controller,
-          validator: validator,
-          keyboardType: keyboardType,
-          maxLines: maxLines,
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(color: AppColors.textLight),
-            filled: true,
-            fillColor: AppColors.background,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.error),
-            ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          ),
-        ),
-      ],
     );
   }
 }

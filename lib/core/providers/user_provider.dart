@@ -2,101 +2,115 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/app_constants.dart';
+import '../../routes/app_router.dart';
 
+/// Single-user store ported from the web `stores/user.js`.
+/// There is no role system — everyone can browse AND list. The legacy
+/// role getters are retained as harmless shims so older screens compile.
 class UserProvider extends ChangeNotifier {
-  UserRole _currentUserRole = UserRole.renter;
+  String _name = 'Tunde Adeyemi';
+  String _email = 'tunde@example.com';
+  String _phone = '08012345678';
+  String _bio = 'Real estate enthusiast based in Lagos.';
+  String _profileImageUrl = 'https://i.pravatar.cc/150?u=brgprime';
+  String? _token;
+  DateTime? _joinDate;
   bool _isLoading = true;
-  
-  // Profile data
-  String _name = 'John Doe';
-  String _email = 'johndoe@brgprime.ng';
-  String _phone = '+234 812 345 6789';
-  String _bio = 'Real Estate enthusiast helping clients find their perfect investment.';
-  String? _profileImageUrl;
 
-  UserRole get currentUserRole => _currentUserRole;
-  bool get isLoading => _isLoading;
-  
+  UserProvider() {
+    _load();
+  }
+
   String get name => _name;
   String get email => _email;
   String get phone => _phone;
   String get bio => _bio;
-  String? get profileImageUrl => _profileImageUrl;
+  String get profileImageUrl => _profileImageUrl;
+  String? get token => _token;
+  bool get isLoading => _isLoading;
+  bool get isLoggedIn => _token != null;
+  DateTime get joinDate => _joinDate ?? DateTime.now();
 
-  bool get isAgent => _currentUserRole == UserRole.agent;
-  bool get isRenter => _currentUserRole == UserRole.renter;
-  bool get isBuyer => _currentUserRole == UserRole.buyer;
+  String get firstName => _name.trim().split(' ').first;
 
-  bool _isRoleExplicitlySet = false;
-
-  UserProvider() {
-    _loadUserData();
+  /// Up to two uppercase initials from the name.
+  String get initials {
+    final parts = _name.trim().split(RegExp(r'\s+'));
+    return parts.take(2).map((p) => p.isEmpty ? '' : p[0].toUpperCase()).join();
   }
 
-  Future<void> _loadUserData() async {
+  // ── Legacy role shims (no role system in the new design) ─────────
+  UserRole get currentUserRole => UserRole.user;
+  bool get isAgent => false;
+  bool get isRenter => false;
+  bool get isBuyer => false;
+  Future<void> setUserRole(UserRole role) async {}
+  void toggleRole() {}
+
+  Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    
-    // Load Role
-    if (!_isRoleExplicitlySet) {
-      final roleValue = prefs.getInt('user_role_value');
-      if (roleValue != null) {
-        _currentUserRole = UserRole.fromValue(roleValue);
-      }
-    }
-    
-    // Load Profile Info
     _name = prefs.getString('user_name') ?? _name;
     _email = prefs.getString('user_email') ?? _email;
     _phone = prefs.getString('user_phone') ?? _phone;
     _bio = prefs.getString('user_bio') ?? _bio;
-    _profileImageUrl = prefs.getString('user_profile_image');
-
+    _profileImageUrl = prefs.getString('user_avatar') ?? _profileImageUrl;
+    _token = prefs.getString('user_token');
+    final jd = prefs.getString('user_joinDate');
+    _joinDate = jd != null ? DateTime.tryParse(jd) : null;
     _isLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> login({
+    String? name,
+    String? email,
+    String? phone,
+    String? token,
+  }) async {
+    if (name != null) _name = name;
+    if (email != null) _email = email;
+    if (phone != null) _phone = phone;
+    _token = token ?? 'mock_token_${DateTime.now().millisecondsSinceEpoch}';
+    _joinDate ??= DateTime.now();
+    AppRouter.isAuthenticated = true;
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> logout() async {
+    _token = null;
+    AppRouter.isAuthenticated = false;
+    final prefs = await SharedPreferences.getInstance();
+    for (final k in ['user_token', 'user_name', 'user_email', 'user_phone', 'user_bio', 'user_avatar']) {
+      await prefs.remove(k);
+    }
     notifyListeners();
   }
 
   Future<void> updateProfile({
-    required String name,
-    required String phone,
-    required String bio,
+    String? name,
+    String? email,
+    String? phone,
+    String? bio,
     String? imageUrl,
   }) async {
-    _name = name;
-    _phone = phone;
-    _bio = bio;
+    if (name != null) _name = name;
+    if (email != null) _email = email;
+    if (phone != null) _phone = phone;
+    if (bio != null) _bio = bio;
     if (imageUrl != null) _profileImageUrl = imageUrl;
-    
+    await _persist();
     notifyListeners();
-    
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_name', name);
-    await prefs.setString('user_phone', phone);
-    await prefs.setString('user_bio', bio);
-    if (imageUrl != null) await prefs.setString('user_profile_image', imageUrl);
   }
 
-  Future<void> setUserRole(UserRole role) async {
-    _currentUserRole = role;
-    _isRoleExplicitlySet = true;
-    _isLoading = false;
-    notifyListeners();
+  Future<void> _persist() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('user_role_value', role.value);
-  }
-
-  void toggleRole() {
-    switch (_currentUserRole) {
-      case UserRole.agent:
-        setUserRole(UserRole.renter);
-        break;
-      case UserRole.renter:
-        setUserRole(UserRole.buyer);
-        break;
-      case UserRole.buyer:
-        setUserRole(UserRole.agent);
-        break;
-      default:
-        setUserRole(UserRole.agent);
-    }
+    await prefs.setString('user_name', _name);
+    await prefs.setString('user_email', _email);
+    await prefs.setString('user_phone', _phone);
+    await prefs.setString('user_bio', _bio);
+    await prefs.setString('user_avatar', _profileImageUrl);
+    if (_token != null) await prefs.setString('user_token', _token!);
+    await prefs.setString('user_joinDate', (_joinDate ?? DateTime.now()).toIso8601String());
   }
 }

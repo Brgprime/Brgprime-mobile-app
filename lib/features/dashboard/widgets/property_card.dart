@@ -45,7 +45,7 @@ class PropertyCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: AppColors.cardShadow.withOpacity(0.08),
+              color: AppColors.cardShadow.withValues(alpha:0.08),
               blurRadius: 20,
               offset: const Offset(0, 4),
             ),
@@ -105,7 +105,7 @@ class PropertyCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(10),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.cardShadow.withOpacity(0.1),
+                                color: AppColors.cardShadow.withValues(alpha:0.1),
                                 blurRadius: 8,
                               ),
                             ],

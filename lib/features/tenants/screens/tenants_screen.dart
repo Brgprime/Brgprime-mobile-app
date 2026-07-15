@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/providers/tenant_provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -49,9 +50,7 @@ class TenantsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton.icon(
-                    onPressed: () {
-                      // TODO: Navigate to add tenant screen
-                    },
+                    onPressed: () {},
                     icon: const Icon(Icons.add),
                     label: const Text('Add Tenant'),
                   ),
@@ -104,9 +103,7 @@ class TenantsScreen extends StatelessWidget {
                     ],
                   ),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    // TODO: Navigate to tenant details
-                  },
+                  onTap: () {},
                 ),
               );
             },
@@ -114,9 +111,7 @@ class TenantsScreen extends StatelessWidget {
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          // TODO: Navigate to add tenant screen
-        },
+        onPressed: () {},
         child: const Icon(Icons.add),
       ),
     );

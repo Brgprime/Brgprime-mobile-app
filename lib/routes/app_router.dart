@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../features/dashboard/screens/role_based_dashboard.dart';
+import '../features/dashboard/screens/main_dashboard.dart';
 import '../features/properties/screens/properties_screen.dart';
+import '../features/properties/screens/my_listings_screen.dart';
 import '../features/tenants/screens/tenants_screen.dart';
 import '../features/listings/screens/listings_screen.dart';
 import '../features/payments/screens/payments_screen.dart';
-import '../features/messages/screens/messages_screen.dart';
+import '../features/forum/screens/forum_screen.dart';
+import '../features/admin/screens/admin_screen.dart';
 import '../features/subscriptions/screens/subscriptions_screen.dart';
 import '../features/notifications/screens/notifications_screen.dart';
 import '../features/profile/screens/profile_screen.dart';
@@ -30,15 +32,46 @@ class AppRouter {
   static final _rootNavigatorKey = GlobalKey<NavigatorState>();
   static final _shellNavigatorKey = GlobalKey<NavigatorState>();
 
-  static GoRouter createRouter(bool hasCompletedOnboarding) {
+  static const _publicRoutes = {
+    '/onboarding',
+    '/login',
+    '/register',
+    '/forgot-password',
+  };
+
+  /// Synchronous auth flag for the router redirect. Kept in sync by
+  /// [UserProvider] on login/logout and seeded from `main()`.
+  static bool isAuthenticated = false;
+
+  static GoRouter createRouter(bool hasCompletedOnboarding, bool isLoggedIn) {
+    isAuthenticated = isLoggedIn;
     return GoRouter(
       navigatorKey: _rootNavigatorKey,
-      initialLocation: hasCompletedOnboarding ? '/login' : '/onboarding',
+      initialLocation: isLoggedIn
+          ? '/dashboard'
+          : (hasCompletedOnboarding ? '/login' : '/onboarding'),
+      redirect: (context, state) {
+        final path = state.uri.path;
+        final isPublic = _publicRoutes.contains(path);
+        if (!isAuthenticated && !isPublic) return '/login';
+        if (isAuthenticated && isPublic && path != '/onboarding') {
+          return '/dashboard';
+        }
+        return null;
+      },
       routes: [
         GoRoute(
           path: '/onboarding',
           name: 'onboarding',
           builder: (context, state) => const OnboardingScreen(),
+        ),
+        // Immersive full-screen detail (outside the shell — has its own bar).
+        GoRoute(
+          path: '/property/:id',
+          name: 'property-details',
+          parentNavigatorKey: _rootNavigatorKey,
+          builder: (context, state) =>
+              PropertyDetailsScreen(propertyId: state.pathParameters['id'] ?? '1'),
         ),
         GoRoute(
           path: '/login',
@@ -65,7 +98,14 @@ class AppRouter {
               path: '/dashboard',
               name: 'dashboard',
               pageBuilder: (context, state) => const NoTransitionPage(
-                child: RoleBasedDashboard(),
+                child: MainDashboard(),
+              ),
+            ),
+            GoRoute(
+              path: '/my-listings',
+              name: 'my-listings',
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: MyListingsScreen(),
               ),
             ),
             GoRoute(
@@ -100,7 +140,14 @@ class AppRouter {
               path: '/forum',
               name: 'forum',
               pageBuilder: (context, state) => const NoTransitionPage(
-                child: MessagesScreen(),
+                child: ForumScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/admin',
+              name: 'admin',
+              pageBuilder: (context, state) => const NoTransitionPage(
+                child: AdminScreen(),
               ),
             ),
             GoRoute(
@@ -143,14 +190,6 @@ class AppRouter {
               path: '/notifications',
               name: 'notifications',
               builder: (context, state) => const NotificationsScreen(),
-            ),
-            GoRoute(
-              path: '/property/:id',
-              name: 'property-details',
-              builder: (context, state) {
-                final id = state.pathParameters['id'] ?? '1';
-                return PropertyDetailsScreen(propertyId: id);
-              },
             ),
             GoRoute(
               path: '/add-listing',

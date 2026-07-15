@@ -35,6 +35,8 @@ enum PropertyType {
   selfContain('Self Contain'),
   roomAndParlour('Room and Parlour'),
   miniFlat('Mini Flat'),
+  flat('Flat'),
+  mansion('Mansion'),
   commercial('Commercial'),
   land('Land'),
   other('Other');
@@ -42,6 +44,14 @@ enum PropertyType {
   const PropertyType(this.displayName);
 
   final String displayName;
+
+  /// Parses the web/mock-data string key (e.g. 'apartment') to the enum.
+  static PropertyType fromKey(String key) {
+    return PropertyType.values.firstWhere(
+      (t) => t.name == key,
+      orElse: () => PropertyType.other,
+    );
+  }
 }
 
 /// Listing type enumeration
@@ -64,6 +74,48 @@ enum ListingType {
   bool get isSale => this == sale || this == commercialSale || this == land;
   bool get isCommercial => this == commercialRent || this == commercialSale;
   bool get isLand => this == land || this == landLease;
+
+  /// Parses the web/mock-data string key (e.g. 'rent', 'commercialRent') to the enum.
+  static ListingType fromKey(String key) {
+    return ListingType.values.firstWhere(
+      (t) => t.name == key,
+      orElse: () => ListingType.rent,
+    );
+  }
+
+  /// Short pill label shown on property cards (top-left badge).
+  String get cardLabel {
+    switch (this) {
+      case ListingType.rent:
+        return 'For Rent';
+      case ListingType.sale:
+        return 'For Sale';
+      case ListingType.lease:
+        return 'For Lease';
+      case ListingType.shortlet:
+        return 'Shortlet';
+      case ListingType.commercialRent:
+      case ListingType.commercialSale:
+        return 'Commercial';
+      case ListingType.land:
+      case ListingType.landLease:
+        return 'Land';
+      case ListingType.jointVenture:
+        return 'Joint Venture';
+    }
+  }
+
+  /// Price suffix: '/yr' for rentals & leases, '/night' for shortlet, '' for sales.
+  String get priceSuffix {
+    if (this == ListingType.shortlet) return '/night';
+    if (this == ListingType.rent ||
+        this == ListingType.lease ||
+        this == ListingType.commercialRent ||
+        this == ListingType.landLease) {
+      return '/yr';
+    }
+    return '';
+  }
 }
 
 /// Nigerian locations for property listings

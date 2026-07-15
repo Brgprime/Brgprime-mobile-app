@@ -401,7 +401,7 @@ class _LocationCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: AppColors.cardShadow.withOpacity(0.1),
+              color: AppColors.cardShadow.withValues(alpha:0.1),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -430,7 +430,7 @@ class _LocationCard extends StatelessWidget {
                     end: Alignment.bottomCenter,
                     colors: [
                       Colors.transparent,
-                      Colors.black.withOpacity(0.7),
+                      Colors.black.withValues(alpha:0.7),
                     ],
                   ),
                 ),

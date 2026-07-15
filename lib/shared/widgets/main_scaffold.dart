@@ -1,128 +1,130 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../core/providers/user_provider.dart';
-import '../../core/constants/app_constants.dart';
+import '../../core/providers/notifications_provider.dart';
 import '../../core/theme/app_colors.dart';
+import 'app_drawer.dart';
 
+/// Authenticated app shell: navy off-canvas drawer + sticky white top bar.
+/// Ports `AppLayout.vue` + `TopNav.vue`.
 class MainScaffold extends StatelessWidget {
   final Widget child;
 
   const MainScaffold({super.key, required this.child});
 
-  int _getCurrentIndex(BuildContext context) {
-    final location = GoRouterState.of(context).uri.path;
-    if (location.startsWith('/dashboard')) return 0;
-    if (location.startsWith('/properties')) return 1;
-    if (location.startsWith('/forum')) return 2;
-    // Index 3 varies by role
-    if (location.startsWith('/subscriptions')) return 3; // Agent
-    if (location.startsWith('/listings')) return 3; // Renter/Buyer
-    
-    if (location.startsWith('/profile')) return 4;
-    return 0;
-  }
+  static const Map<String, List<String>> _titleMap = {
+    '/dashboard': ['Home', ''],
+    '/properties': ['Properties', 'Browse all listings'],
+    '/add-listing': ['Post a Listing', 'Listings'],
+    '/my-listings': ['My Listings', 'Listings · Your Posts'],
+    '/profile/saved': ['Saved Properties', 'Profile · Activity'],
+    '/forum': ['Forum', 'Community · Group Chat'],
+    '/subscriptions': ['Subscriptions', 'Plans & Pricing'],
+    '/notifications': ['Notifications', ''],
+    '/profile': ['Profile', ''],
+    '/profile/edit': ['Edit Profile', 'Profile · Settings'],
+    '/profile/privacy': ['Privacy & Security', 'Profile · Settings'],
+    '/profile/payments': ['Payment Methods', 'Profile · Settings'],
+    '/admin': ['Admin Panel', 'Platform Control Center'],
+    '/payments': ['Payments', ''],
+    '/book-viewing': ['Book Viewing', ''],
+    '/analytics': ['Analytics', ''],
+  };
 
-  void _onItemTapped(BuildContext context, int index, UserRole role) {
-    switch (index) {
-      case 0:
-        context.go('/dashboard');
-        break;
-      case 1:
-        context.go('/properties');
-        break;
-      case 2:
-        context.go('/forum');
-        break;
-      case 3:
-        if (role == UserRole.agent) {
-          context.go('/subscriptions');
-        } else {
-          context.go('/listings');
-        }
-        break;
-      case 4:
-        context.go('/profile');
-        break;
+  List<String> _titleFor(String path) {
+    if (_titleMap.containsKey(path)) return _titleMap[path]!;
+    if (path.startsWith('/property/')) return ['Property Details', 'Properties · Detail'];
+    if (path.startsWith('/generic/')) {
+      final decoded = Uri.decodeComponent(path.split('/generic/').last);
+      return [decoded, ''];
     }
-  }
-
-  List<BottomNavigationBarItem> _getNavItems(UserRole role) {
-    if (role == UserRole.agent) {
-      return const [
-        BottomNavigationBarItem(
-          icon: Icon(Icons.dashboard_outlined),
-          activeIcon: Icon(Icons.dashboard),
-          label: 'Dashboard',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.home_work_outlined),
-          activeIcon: Icon(Icons.home_work),
-          label: 'Properties',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.forum_outlined),
-          activeIcon: Icon(Icons.forum),
-          label: 'Forum',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.card_membership_outlined),
-          activeIcon: Icon(Icons.card_membership),
-          label: 'Plan',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.person_outline),
-          activeIcon: Icon(Icons.person),
-          label: 'Profile',
-        ),
-      ];
-    } else {
-      return const [
-        BottomNavigationBarItem(
-          icon: Icon(Icons.explore_outlined),
-          activeIcon: Icon(Icons.explore),
-          label: 'Explore',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.bookmark_border),
-          activeIcon: Icon(Icons.bookmark),
-          label: 'Saved',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.forum_outlined),
-          activeIcon: Icon(Icons.forum),
-          label: 'Forum',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.list_alt_outlined),
-          activeIcon: Icon(Icons.list_alt),
-          label: 'Listing',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.person_outline),
-          activeIcon: Icon(Icons.person),
-          label: 'Profile',
-        ),
-      ];
-    }
+    return ['BRG Prime', ''];
   }
 
   @override
   Widget build(BuildContext context) {
-    final userProvider = context.watch<UserProvider>();
-    final role = userProvider.currentUserRole;
+    final path = GoRouterState.of(context).uri.path;
+    final t = _titleFor(path);
+    final unread = context.watch<NotificationsProvider>().unreadCount;
+    final user = context.watch<UserProvider>();
 
     return Scaffold(
-      body: child,
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _getCurrentIndex(context),
-        onTap: (index) => _onItemTapped(context, index, role),
-        items: _getNavItems(role),
-        selectedItemColor: AppColors.primary,
-        unselectedItemColor: AppColors.textSecondary,
-        type: BottomNavigationBarType.fixed,
-        showUnselectedLabels: true,
+      drawer: const AppDrawer(),
+      backgroundColor: AppColors.background,
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(64),
+        child: Builder(
+          builder: (ctx) => Container(
+            decoration: const BoxDecoration(
+              color: AppColors.white,
+              border: Border(bottom: BorderSide(color: AppColors.borderLight)),
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: SizedBox(
+                height: 64,
+                child: Row(
+                  children: [
+                    const SizedBox(width: 8),
+                    IconButton(
+                      icon: const Icon(Icons.menu, color: AppColors.secondary),
+                      onPressed: () => Scaffold.of(ctx).openDrawer(),
+                    ),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(t[0],
+                              style: const TextStyle(
+                                  color: AppColors.secondary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700)),
+                          if (t[1].isNotEmpty)
+                            Text(t[1],
+                                style: const TextStyle(
+                                    color: AppColors.textSecondary, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    // Bell with unread dot
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.notifications_outlined,
+                              color: AppColors.secondary),
+                          onPressed: () => context.go('/notifications'),
+                        ),
+                        if (unread > 0)
+                          const Positioned(
+                            right: 10,
+                            top: 10,
+                            child: CircleAvatar(
+                                radius: 4, backgroundColor: AppColors.error),
+                          ),
+                      ],
+                    ),
+                    GestureDetector(
+                      onTap: () => context.go('/profile'),
+                      child: CircleAvatar(
+                        radius: 18,
+                        backgroundColor: AppColors.borderLight,
+                        backgroundImage:
+                            CachedNetworkImageProvider(user.profileImageUrl),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
+      body: child,
     );
   }
 }

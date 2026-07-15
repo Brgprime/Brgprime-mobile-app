@@ -41,9 +41,7 @@ class PaymentsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
-              onPressed: () {
-                // TODO: Navigate to add payment screen
-              },
+              onPressed: () {},
               icon: const Icon(Icons.add),
               label: const Text('Record Payment'),
             ),
@@ -51,9 +49,7 @@ class PaymentsScreen extends StatelessWidget {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          // TODO: Navigate to add payment screen
-        },
+        onPressed: () {},
         child: const Icon(Icons.add),
       ),
     );

@@ -7,15 +7,17 @@ import 'package:provider/provider.dart';
 import 'core/providers/user_provider.dart';
 import 'core/providers/favorites_provider.dart';
 import 'core/providers/property_provider.dart';
-
 import 'core/providers/tenant_provider.dart';
+import 'core/providers/subscription_provider.dart';
+import 'core/providers/notifications_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Check if onboarding has been completed
   final prefs = await SharedPreferences.getInstance();
-  final hasCompletedOnboarding = prefs.getBool(AppConstants.onboardingKey) ?? false;
+  final hasCompletedOnboarding =
+      prefs.getBool(AppConstants.onboardingKey) ?? false;
+  final isLoggedIn = prefs.getString('user_token') != null;
 
   runApp(
     MultiProvider(
@@ -24,24 +26,30 @@ void main() async {
         ChangeNotifierProvider(create: (_) => FavoritesProvider()),
         ChangeNotifierProvider(create: (_) => PropertyProvider()),
         ChangeNotifierProvider(create: (_) => TenantProvider()),
+        ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationsProvider()),
       ],
-      child: BRGPrimeApp(hasCompletedOnboarding: hasCompletedOnboarding),
+      child: BRGPrimeApp(
+        hasCompletedOnboarding: hasCompletedOnboarding,
+        isLoggedIn: isLoggedIn,
+      ),
     ),
   );
 }
 
 class BRGPrimeApp extends StatelessWidget {
   final bool hasCompletedOnboarding;
+  final bool isLoggedIn;
 
   const BRGPrimeApp({
     super.key,
     required this.hasCompletedOnboarding,
+    required this.isLoggedIn,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Create router based on onboarding status
-    final router = AppRouter.createRouter(hasCompletedOnboarding);
+    final router = AppRouter.createRouter(hasCompletedOnboarding, isLoggedIn);
 
     return MaterialApp.router(
       title: AppConstants.appName,

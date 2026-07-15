@@ -1,0 +1,870 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/providers/property_provider.dart';
+import '../../../core/providers/notifications_provider.dart';
+
+/// Admin console — ports `AdminView.vue` (Overview / Users / Listings /
+/// Revenue / Analytics / Reports tabs). Reachable from Profile.
+class AdminScreen extends StatefulWidget {
+  const AdminScreen({super.key});
+
+  @override
+  State<AdminScreen> createState() => _AdminScreenState();
+}
+
+class _AdminScreenState extends State<AdminScreen> {
+  int _tab = 0;
+  static const _tabs = ['Overview', 'Users', 'Listings', 'Revenue', 'Analytics', 'Reports'];
+
+  final _users = [
+    {'name': 'Tunde Adeyemi', 'email': 'tunde@example.com', 'status': 'Active'},
+    {'name': 'Sarah Williams', 'email': 'sarah@homes.ng', 'status': 'Active'},
+    {'name': 'Emeka Johnson', 'email': 'emeka@realty.ng', 'status': 'Disabled'},
+    {'name': 'Amara Peters', 'email': 'amara@prime.ng', 'status': 'Active'},
+    {'name': 'Chioma Obi', 'email': 'chioma@brg.ng', 'status': 'Active'},
+    {'name': 'Prime Properties', 'email': 'hello@prime.ng', 'status': 'Active'},
+    {'name': 'Lagos Homes', 'email': 'info@lagoshomes.ng', 'status': 'Active'},
+    {'name': 'Funmi Adeleke', 'email': 'funmi@brg.ng', 'status': 'Active'},
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = context.watch<NotificationsProvider>().unreadCount;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12)),
+              child: const Icon(Icons.shield_outlined, color: AppColors.error),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Admin Panel',
+                      style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.secondary)),
+                  Text('Full platform control · BRG Prime',
+                      style: TextStyle(
+                          fontSize: 12, color: AppColors.textSecondary)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            const CircleAvatar(radius: 4, backgroundColor: AppColors.success),
+            const SizedBox(width: 6),
+            const Text('System Online',
+                style: TextStyle(
+                    color: AppColors.success,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12)),
+            const SizedBox(width: 8),
+            const Text('Last sync: just now',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          ],
+        ),
+        const SizedBox(height: 14),
+        // Tab bar
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _tabs.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final active = i == _tab;
+              return GestureDetector(
+                onTap: () => setState(() => _tab = i),
+                child: Container(
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: active ? AppColors.white : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                        color: active ? AppColors.border : Colors.transparent),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(_tabs[i],
+                          style: TextStyle(
+                              color: active
+                                  ? AppColors.secondary
+                                  : AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13)),
+                      if (_tabs[i] == 'Listings' && unread > 0) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(
+                              color: AppColors.error,
+                              borderRadius: BorderRadius.circular(20)),
+                          child: Text('$unread',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+        ..._tabContent(),
+      ],
+    );
+  }
+
+  List<Widget> _tabContent() {
+    switch (_tab) {
+      case 1:
+        return _usersTab();
+      case 2:
+        return _listingsTab();
+      case 3:
+        return _revenueTab();
+      case 4:
+        return _analyticsTab();
+      case 5:
+        return _reportsTab();
+      default:
+        return _overviewTab();
+    }
+  }
+
+  // ── Overview ─────────────────────────────────────────────
+  List<Widget> _overviewTab() {
+    return [
+      Row(children: [
+        _statCard(Icons.people_outline, AppColors.primary, '5,284', 'Total Users', '+12%', AppColors.primary),
+        const SizedBox(width: 12),
+        _statCard(Icons.apartment, AppColors.success, '12,401', 'Active Listings', '+8%', AppColors.success),
+      ]),
+      const SizedBox(height: 12),
+      Row(children: [
+        _statCard(Icons.trending_up, AppColors.warning, '₦4.1M', 'Monthly Revenue', '+22%', AppColors.warning),
+        const SizedBox(width: 12),
+        _statCard(Icons.person_add_alt, AppColors.secondary, '47', 'New Today', '+3', AppColors.textSecondary),
+      ]),
+      const SizedBox(height: 16),
+      _cardBox(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Revenue Overview',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                              color: AppColors.secondary)),
+                      Text('Platform earnings from subscription plans',
+                          style: TextStyle(
+                              fontSize: 12, color: AppColors.textSecondary)),
+                    ],
+                  ),
+                ),
+                const Text('₦14.3M',
+                    style: TextStyle(
+                        color: AppColors.success,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 18)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _miniBarChart([0.5, 0.65, 0.8, 0.55, 0.7, 0.95]),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']
+                  .map((m) => Text(m,
+                      style: const TextStyle(
+                          fontSize: 11, color: AppColors.textLight)))
+                  .toList(),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      _cardBox(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Recent Activity',
+                style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: AppColors.secondary)),
+            const SizedBox(height: 12),
+            _activity(Icons.person_add_alt, AppColors.primary,
+                'New user registered: Funmi Adeleke', '2 min ago'),
+            _activity(Icons.flag_outlined, AppColors.warning,
+                'Listing flagged for review: Studio Apt, Yaba', '11 min ago'),
+            _activity(Icons.credit_card, AppColors.success,
+                'Payment of ₦40,000 received (Bronze Plan)', '34 min ago'),
+            _activity(Icons.shield_outlined, AppColors.error,
+                'User Emeka Johnson disabled by admin', '1 hr ago'),
+            _activity(Icons.verified, AppColors.success,
+                'Listing "Penthouse, Ikoyi" verified', '2 hrs ago'),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      _cardBox(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Quick Actions',
+                style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: AppColors.secondary)),
+            const SizedBox(height: 12),
+            Row(children: [
+              _quickAction(Icons.people_outline, AppColors.primary, 'Manage Users', () => setState(() => _tab = 1)),
+              const SizedBox(width: 12),
+              _quickAction(Icons.apartment, AppColors.success, 'Review Listings', () => setState(() => _tab = 2)),
+            ]),
+            const SizedBox(height: 12),
+            Row(children: [
+              _quickAction(Icons.attach_money, AppColors.warning, 'View Revenue', () => setState(() => _tab = 3)),
+              const SizedBox(width: 12),
+              _quickAction(Icons.flag_outlined, AppColors.error, 'View Reports', () => setState(() => _tab = 5)),
+            ]),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  // ── Users ────────────────────────────────────────────────
+  List<Widget> _usersTab() {
+    final active = _users.where((u) => u['status'] == 'Active').length;
+    final disabled = _users.length - active;
+    return [
+      TextField(
+        decoration: const InputDecoration(
+          hintText: 'Search users by name or email...',
+          prefixIcon: Icon(Icons.search),
+        ),
+      ),
+      const SizedBox(height: 14),
+      Row(children: [
+        _tile3('${_users.length}', 'Total Users', AppColors.secondary),
+        const SizedBox(width: 10),
+        _tile3('$active', 'Active', AppColors.success),
+        const SizedBox(width: 10),
+        _tile3('$disabled', 'Disabled', AppColors.error),
+      ]),
+      const SizedBox(height: 16),
+      _cardBox(
+        child: Column(
+          children: [
+            const Row(children: [
+              Text('USER',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondary)),
+              Spacer(),
+              Text('STATUS',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondary)),
+            ]),
+            const Divider(),
+            ..._users.map((u) {
+              final isActive = u['status'] == 'Active';
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: AppColors.borderLight,
+                      child: Text(u['name']![0],
+                          style: const TextStyle(
+                              color: AppColors.secondary,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(u['name']!,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.secondary)),
+                          Text(u['email']!,
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary)),
+                        ],
+                      ),
+                    ),
+                    _statusPill(u['status']!,
+                        isActive ? AppColors.success : AppColors.error),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  // ── Listings ─────────────────────────────────────────────
+  List<Widget> _listingsTab() {
+    final listings = context.watch<PropertyProvider>().listings;
+    return [
+      TextField(
+        decoration: const InputDecoration(
+          hintText: 'Search listings by title or location...',
+          prefixIcon: Icon(Icons.search),
+        ),
+      ),
+      const SizedBox(height: 14),
+      Row(children: [
+        _tile3('33', 'Total', AppColors.secondary),
+        const SizedBox(width: 10),
+        _tile3('30', 'Active', AppColors.success),
+      ]),
+      const SizedBox(height: 10),
+      Row(children: [
+        _tile3('2', 'Pending', AppColors.warning),
+        const SizedBox(width: 10),
+        _tile3('1', 'Disabled', AppColors.error),
+      ]),
+      const SizedBox(height: 16),
+      _cardBox(
+        child: Column(
+          children: listings.take(10).map((p) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: p.coverImage.startsWith('assets/')
+                          ? Image.asset(p.coverImage, fit: BoxFit.cover)
+                          : Container(color: AppColors.borderLight),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(p.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.secondary)),
+                        Text(p.address,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12, color: AppColors.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  _statusPill(p.isVerified ? 'Active' : 'Pending',
+                      p.isVerified ? AppColors.success : AppColors.warning),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    ];
+  }
+
+  // ── Revenue ──────────────────────────────────────────────
+  List<Widget> _revenueTab() {
+    return [
+      Row(children: [
+        _statCard(Icons.attach_money, AppColors.success, '₦14.3M', 'Total', '', AppColors.success),
+        const SizedBox(width: 12),
+        _statCard(Icons.calendar_today, AppColors.primary, '₦4.1M', 'This Month', '', AppColors.primary),
+      ]),
+      const SizedBox(height: 12),
+      Row(children: [
+        _statCard(Icons.workspace_premium, AppColors.secondary, '₦8.9M', 'Subscriptions', '', AppColors.secondary),
+        const SizedBox(width: 12),
+        _statCard(Icons.rocket_launch, AppColors.warning, '₦5.4M', 'Premium & Boosts', '', AppColors.warning),
+      ]),
+      const SizedBox(height: 16),
+      _cardBox(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Text('Transactions',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.secondary)),
+                const Spacer(),
+                TextButton(onPressed: () {}, child: const Text('Export CSV')),
+              ],
+            ),
+            ..._transactions.map((t) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(t[0],
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.secondary)),
+                            Text(t[1],
+                                style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary)),
+                          ],
+                        ),
+                      ),
+                      Text(t[2],
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.secondary)),
+                    ],
+                  ),
+                )),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  static const _transactions = [
+    ['Silver Plan', 'Sarah Williams · Mar 5', '₦18,000'],
+    ['Bronze Plan', 'Emeka Johnson · Mar 4', '₦40,000'],
+    ['Gold Plan', 'Prime Properties · Mar 3', '₦64,000'],
+    ['Silver Plan', 'Amara Peters · Mar 2', '₦18,000'],
+    ['Bronze Plan', 'Lagos Homes · Mar 1', '₦40,000'],
+    ['Silver Plan', 'Chioma Obi · Feb 28', '₦18,000'],
+  ];
+
+  // ── Analytics ────────────────────────────────────────────
+  List<Widget> _analyticsTab() {
+    return [
+      Row(children: [
+        _statCard(Icons.apartment, AppColors.success, '12,401', 'Active Listings', '+8%', AppColors.success),
+        const SizedBox(width: 12),
+        _statCard(Icons.visibility_outlined, AppColors.primary, '184.2k', 'Total Views', '+22%', AppColors.primary),
+      ]),
+      const SizedBox(height: 12),
+      Row(children: [
+        _statCard(Icons.chat_bubble_outline, AppColors.warning, '3,920', 'Inquiries', '+15%', AppColors.warning),
+        const SizedBox(width: 12),
+        _statCard(Icons.percent, AppColors.error, '3.4%', 'Conversion Rate', '-2%', AppColors.error),
+      ]),
+      const SizedBox(height: 16),
+      _cardBox(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Lead Sources',
+                style: TextStyle(
+                    fontWeight: FontWeight.w800, color: AppColors.secondary)),
+            const SizedBox(height: 14),
+            _leadBar('Direct Search', 45, AppColors.primary),
+            _leadBar('Recommendations', 28, AppColors.success),
+            _leadBar('Forum', 15, AppColors.warning),
+            _leadBar('Social Media', 12, AppColors.secondaryVariant),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  // ── Reports ──────────────────────────────────────────────
+  List<Widget> _reportsTab() {
+    return [
+      Row(children: [
+        _statCard(Icons.dns_outlined, AppColors.success, '99.9%', 'Uptime', '', AppColors.success),
+        const SizedBox(width: 12),
+        _statCard(Icons.wifi, AppColors.primary, '42ms', 'API Latency', '', AppColors.primary),
+      ]),
+      const SizedBox(height: 12),
+      Row(children: [
+        _statCard(Icons.storage, AppColors.warning, '1.2 GB', 'DB Size', '', AppColors.warning),
+        const SizedBox(width: 12),
+        _statCard(Icons.schedule, AppColors.secondary, '180ms', 'Avg Response', '', AppColors.textSecondary),
+      ]),
+      const SizedBox(height: 16),
+      _cardBox(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Flagged Content',
+                style: TextStyle(
+                    fontWeight: FontWeight.w800, color: AppColors.secondary)),
+            const Text('Reported listings and users requiring review',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            const SizedBox(height: 12),
+            _flagged('Suspicious Listing — Duplicate Address', 'High',
+                AppColors.error,
+                'Listing ID #4 shares the same address as 3 other listings. Possible duplicate or scam.'),
+            const Divider(height: 24),
+            _flagged('User Reported for Spam Messages', 'Medium',
+                AppColors.warning,
+                'User "Chioma Obi" has been reported 3 times for sending unsolicited DMs.'),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      _cardBox(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Platform Logs',
+                style: TextStyle(
+                    fontWeight: FontWeight.w800, color: AppColors.secondary)),
+            const SizedBox(height: 12),
+            _log('INFO', AppColors.primary, 'User auth token refreshed — user_id: u1'),
+            _log('WARN', AppColors.warning, 'Rate limit hit on POST /listings — IP: 41.xxx'),
+            _log('INFO', AppColors.primary, 'Payment webhook received — ref: BRG20260305'),
+            _log('ERROR', AppColors.error, 'Image upload failed — file too large (>5MB)'),
+            _log('INFO', AppColors.primary, 'New listing submitted — listing_id: 13'),
+            _log('INFO', AppColors.primary, 'Daily analytics snapshot generated'),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  // ── Shared building blocks ───────────────────────────────
+  Widget _cardBox({required Widget child}) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: const [
+            BoxShadow(color: AppColors.cardShadow, blurRadius: 16, offset: Offset(0, 2)),
+          ],
+        ),
+        child: child,
+      );
+
+  Widget _statCard(IconData icon, Color iconColor, String value, String label,
+      String delta, Color deltaColor) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: const [
+            BoxShadow(color: AppColors.cardShadow, blurRadius: 16, offset: Offset(0, 2)),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                      color: iconColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10)),
+                  child: Icon(icon, color: iconColor, size: 20),
+                ),
+                const Spacer(),
+                if (delta.isNotEmpty)
+                  Text(delta,
+                      style: TextStyle(
+                          color: deltaColor,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(value,
+                style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.secondary)),
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 12, color: AppColors.textSecondary)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tile3(String value, String label, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const [
+            BoxShadow(color: AppColors.cardShadow, blurRadius: 12, offset: Offset(0, 2)),
+          ],
+        ),
+        child: Column(
+          children: [
+            Text(value,
+                style: TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.w800, color: color)),
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 12, color: AppColors.textSecondary)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statusPill(String text, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(20)),
+        child: Text(text,
+            style: TextStyle(
+                color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+      );
+
+  Widget _activity(IconData icon, Color color, String text, String time) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
+            child: Icon(icon, color: color, size: 16),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(text,
+                    style: const TextStyle(
+                        fontSize: 13, color: AppColors.secondary)),
+                Text(time,
+                    style: const TextStyle(
+                        fontSize: 11, color: AppColors.textLight)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _quickAction(IconData icon, Color color, String label, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10)),
+                child: Icon(icon, color: color, size: 20),
+              ),
+              const SizedBox(height: 8),
+              Text(label,
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.secondary)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _miniBarChart(List<double> values) {
+    return SizedBox(
+      height: 100,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: List.generate(values.length, (i) {
+          final last = i == values.length - 1;
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Container(
+                height: 100 * values[i],
+                decoration: BoxDecoration(
+                  color: last ? AppColors.primary : AppColors.primary.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _leadBar(String label, int pct, Color color) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(label,
+                  style: const TextStyle(
+                      fontSize: 13, color: AppColors.secondary)),
+              const Spacer(),
+              Text('$pct%',
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.secondary)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: pct / 100,
+              minHeight: 8,
+              backgroundColor: AppColors.borderLight,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _flagged(String title, String severity, Color color, String body) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10)),
+          child: Icon(Icons.warning_amber_rounded, color: color, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(title,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.secondary)),
+                  ),
+                  _statusPill(severity, color),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(body,
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textSecondary)),
+              const SizedBox(height: 8),
+              Row(children: const [
+                Text('Resolve',
+                    style: TextStyle(
+                        color: AppColors.success, fontWeight: FontWeight.w600)),
+                SizedBox(width: 16),
+                Text('Remove Content',
+                    style: TextStyle(
+                        color: AppColors.error, fontWeight: FontWeight.w600)),
+                SizedBox(width: 16),
+                Text('Dismiss',
+                    style: TextStyle(color: AppColors.textSecondary)),
+              ]),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _log(String level, Color color, String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6)),
+            child: Text(level,
+                style: TextStyle(
+                    color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text,
+                style: const TextStyle(
+                    fontSize: 13, color: AppColors.secondary)),
+          ),
+        ],
+      ),
+    );
+  }
+}

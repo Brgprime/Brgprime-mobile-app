@@ -37,7 +37,7 @@ class _TwoFactorAuthScreenState extends State<TwoFactorAuthScreen> {
               child: Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.1),
+                  color: AppColors.primary.withValues(alpha:0.1),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -80,7 +80,7 @@ class _TwoFactorAuthScreenState extends State<TwoFactorAuthScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.blue.withOpacity(0.1),
+                          color: Colors.blue.withValues(alpha:0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(Icons.phonelink_setup, color: Colors.blue, size: 24),
@@ -119,7 +119,7 @@ class _TwoFactorAuthScreenState extends State<TwoFactorAuthScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.green.withOpacity(0.1),
+                          color: Colors.green.withValues(alpha:0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(Icons.sms_outlined, color: Colors.green, size: 24),

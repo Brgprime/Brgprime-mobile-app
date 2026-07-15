@@ -1,75 +1,64 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/static_content.dart';
 
 class GenericContentScreen extends StatelessWidget {
   final String title;
-  final String content;
 
-  const GenericContentScreen({
-    super.key,
-    required this.title,
-    this.content = 'Content coming soon...',
-  });
+  const GenericContentScreen({super.key, required this.title});
+
+  String get _content {
+    switch (title) {
+      case 'Terms & Conditions':
+        return StaticContent.termsAndConditions;
+      case 'Privacy Policy':
+        return StaticContent.privacyPolicy;
+      case 'About BRG Prime':
+        return StaticContent.aboutBRGPrime;
+      default:
+        return 'Content for "$title" is coming soon.';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          title,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-        ),
-      ),
-      body: SingleChildScrollView(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Container(
+        width: double.infinity,
         padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: const [
+            BoxShadow(color: AppColors.cardShadow, blurRadius: 16, offset: Offset(0, 2)),
+          ],
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-             Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.borderLight),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: content.split('\n').map((line) {
-                  if (line.startsWith('### ')) {
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 16, bottom: 8),
-                      child: Text(
-                        line.replaceFirst('### ', ''),
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
-                            ),
-                      ),
-                    );
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      line,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: AppColors.textSecondary,
-                            height: 1.5,
-                          ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
+            const Text('Last updated: January 2024',
+                style: TextStyle(fontSize: 12, color: AppColors.textLight)),
+            const SizedBox(height: 16),
+            ..._content.split('\n').map((line) {
+              if (line.startsWith('### ')) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: 16, bottom: 8),
+                  child: Text(line.replaceFirst('### ', ''),
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.secondary)),
+                );
+              }
+              if (line.trim().isEmpty) return const SizedBox(height: 6);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(line,
+                    style: const TextStyle(
+                        color: AppColors.textSecondary, height: 1.5)),
+              );
+            }),
           ],
         ),
       ),
