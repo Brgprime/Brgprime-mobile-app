@@ -189,48 +189,50 @@ class ProfileScreen extends StatelessWidget {
           _tile(Icons.info_outline, 'About BRG Prime',
               () => context.go('/generic/About%20BRG%20Prime')),
         ]),
-        const SizedBox(height: 16),
-        // Admin entry
-        GestureDetector(
-          onTap: () => context.go('/admin'),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.error.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10)),
-                  child: const Icon(Icons.shield_outlined,
-                      color: AppColors.error),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Admin Panel',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.secondary)),
-                      Text('Manage users, listings, revenue & reports',
-                          style: TextStyle(
-                              fontSize: 12, color: AppColors.textSecondary)),
-                    ],
+        // Admin entry — only visible to admin-role users
+        if (user.isAdmin) ...[
+          const SizedBox(height: 16),
+          GestureDetector(
+            onTap: () => context.go('/admin'),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                        color: AppColors.error.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10)),
+                    child: const Icon(Icons.shield_outlined,
+                        color: AppColors.error),
                   ),
-                ),
-                const Icon(Icons.chevron_right, color: AppColors.textSecondary),
-              ],
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Admin Panel',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.secondary)),
+                        Text('Manage users, listings, revenue & reports',
+                            style: TextStyle(
+                                fontSize: 12, color: AppColors.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                ],
+              ),
             ),
           ),
-        ),
+        ],
         const SizedBox(height: 16),
         SizedBox(
           height: 52,

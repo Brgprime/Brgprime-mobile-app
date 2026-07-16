@@ -7,9 +7,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
-import '../../../core/models/property.dart';
 import '../../../core/providers/property_provider.dart';
 import '../../../core/providers/subscription_provider.dart';
+import '../../../core/services/api_client.dart';
 
 class AddListingScreen extends StatefulWidget {
   const AddListingScreen({super.key});
@@ -86,10 +86,29 @@ class _AddListingScreenState extends State<AddListingScreen> {
     super.dispose();
   }
 
+  bool _uploadingPhoto = false;
+
   Future<void> _addPhoto() async {
-    if (_photos.length >= 10) return;
+    if (_photos.length >= 10 || _uploadingPhoto) return;
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (picked != null) setState(() => _photos.add(picked.path));
+    if (picked == null) return;
+    setState(() => _uploadingPhoto = true);
+    try {
+      final res = await ApiClient.instance
+          .uploadFile('/uploads/image', field: 'image', filePath: picked.path);
+      final url = (res.data as Map)['url'] as String;
+      setState(() => _photos.add(url));
+    } on ApiException catch (e) {
+      if (e.status == 503) {
+        // Image storage not configured yet → keep the local path as a preview.
+        setState(() => _photos.add(picked.path));
+        _toast('Image storage not set up yet — using a local preview.');
+      } else {
+        _toast(e.message);
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
+    }
   }
 
   void _toast(String m) =>
@@ -102,42 +121,44 @@ class _AddListingScreenState extends State<AddListingScreen> {
     }
     final propStore = context.read<PropertyProvider>();
     final sub = context.read<SubscriptionProvider>();
-    final myCount = propStore.myListings.length;
-    if (!sub.canPostListing(myCount)) {
-      _showLimitModal(sub);
-      return;
-    }
     setState(() => _publishing = true);
-    if (_premium) await sub.usePremium();
-    if (_boost) await sub.useBoost();
-    await Future.delayed(const Duration(milliseconds: 1200));
     final price = double.tryParse(_price.text.replaceAll(',', '')) ?? 0;
-    await propStore.addListing(Property(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      title: _title.text,
-      address: _address.text,
-      description: _description.text,
-      price: price,
-      listingType: _listingType,
-      propertyType: _propertyType,
-      bedrooms: int.tryParse(_beds.text) ?? 0,
-      bathrooms: int.tryParse(_baths.text) ?? 0,
-      size: double.tryParse(_size.text),
-      yearBuilt: int.tryParse(_year.text),
-      furnishingStatus: _furnishing,
-      propertyCondition: _condition,
-      amenities: _amenities.toList(),
-      images: _photos.isNotEmpty ? _photos : ['/properties/p10.jpeg'],
-      isRecentlyPosted: true,
-      isVerified: false,
-      isPremium: _premium,
-      isBoosted: _boost,
-      createdAt: DateTime.now(),
-    ));
-    if (!mounted) return;
-    _toast('Listing published successfully!');
-    await Future.delayed(const Duration(milliseconds: 800));
-    if (mounted) context.go('/my-listings');
+    try {
+      // The backend enforces the plan quota and consumes premium/boost.
+      // NOTE: images are local previews for now; R2 upload wiring is pending keys.
+      await propStore.createListing({
+        'title': _title.text,
+        'address': _address.text,
+        'description': _description.text,
+        'price': price,
+        'listingType': _listingType.name,
+        'propertyType': _propertyType.name,
+        'bedrooms': int.tryParse(_beds.text) ?? 0,
+        'bathrooms': int.tryParse(_baths.text) ?? 0,
+        'size': double.tryParse(_size.text) ?? 0,
+        'yearBuilt': int.tryParse(_year.text),
+        'furnishingStatus': _furnishing,
+        'propertyCondition': _condition,
+        'amenities': _amenities.toList(),
+        'images': _photos,
+        'isPremium': _premium,
+        'isBoosted': _boost,
+      });
+      // Refresh subscription usage after publishing.
+      await sub.fetch();
+      if (!mounted) return;
+      _toast('Listing published successfully!');
+      await Future.delayed(const Duration(milliseconds: 800));
+      if (mounted) context.go('/my-listings');
+    } on ApiException catch (e) {
+      if (e.code == 'LISTING_LIMIT_REACHED') {
+        _showLimitModal(sub);
+      } else {
+        _toast(e.message);
+      }
+    } finally {
+      if (mounted) setState(() => _publishing = false);
+    }
   }
 
   void _showLimitModal(SubscriptionProvider sub) {
@@ -369,8 +390,11 @@ class _AddListingScreenState extends State<AddListingScreen> {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: Image.file(File(e.value),
-                            width: 88, height: 88, fit: BoxFit.cover),
+                        child: e.value.startsWith('http')
+                            ? Image.network(e.value,
+                                width: 88, height: 88, fit: BoxFit.cover)
+                            : Image.file(File(e.value),
+                                width: 88, height: 88, fit: BoxFit.cover),
                       ),
                       Positioned(
                         top: 2,
@@ -397,15 +421,21 @@ class _AddListingScreenState extends State<AddListingScreen> {
                         color: AppColors.border,
                         style: BorderStyle.solid),
                   ),
-                  child: const Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.add, color: AppColors.textSecondary),
-                      Text('Add Photo',
-                          style: TextStyle(
-                              fontSize: 11, color: AppColors.textSecondary)),
-                    ],
-                  ),
+                  child: _uploadingPhoto
+                      ? const Center(
+                          child: SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2)))
+                      : const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.add, color: AppColors.textSecondary),
+                            Text('Add Photo',
+                                style: TextStyle(
+                                    fontSize: 11, color: AppColors.textSecondary)),
+                          ],
+                        ),
                 ),
               ),
             ],

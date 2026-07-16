@@ -1,9 +1,7 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/property.dart';
-import '../data/mock_data.dart';
 import '../constants/app_constants.dart';
+import '../services/api_client.dart';
 
 /// Filter state mirroring the web `property` store `filterOptions`.
 class FilterOptions {
@@ -34,41 +32,70 @@ class FilterOptions {
 }
 
 class PropertyProvider with ChangeNotifier {
-  static const String _storageKey = 'user_listings';
+  final ApiClient _api = ApiClient.instance;
 
-  /// Seeded mock listings + user-created listings (user ones prepended).
-  final List<Property> _listings = [...MockData.properties];
+  final List<Property> _listings = [];
+  final List<Property> _myItems = [];
+  bool _loading = false;
+  bool _loaded = false;
 
   String searchQuery = '';
   String selectedLocation = 'All Locations';
   String selectedTab = 'All';
   FilterOptions filterOptions = FilterOptions();
 
-  PropertyProvider() {
-    _loadUserListings();
+  List<Property> get listings => _listings;
+  bool get loading => _loading;
+  bool get loaded => _loaded;
+
+  // ── Data loading ────────────────────────────────────────────────────
+  Future<void> ensureLoaded() async {
+    if (_loaded || _loading) return;
+    await fetchListings();
   }
 
-  List<Property> get listings => _listings;
-
-  Future<void> _loadUserListings() async {
+  Future<void> fetchListings() async {
+    _loading = true;
+    notifyListeners();
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final json = prefs.getStringList(_storageKey) ?? [];
-      final saved = json.map((s) => Property.fromJson(jsonDecode(s))).toList();
-      // User listings sit on top of the seed data.
-      _listings.insertAll(0, saved);
-    } catch (e) {
-      debugPrint('Error loading listings: $e');
+      final res = await _api.get('/properties', query: {'limit': 100});
+      final data = (res.data as List).cast<Map<String, dynamic>>();
+      _listings
+        ..clear()
+        ..addAll(data.map(Property.fromJson));
+      _loaded = true;
+    } finally {
+      _loading = false;
+      notifyListeners();
     }
+  }
+
+  Future<void> fetchMine() async {
+    final res = await _api.get('/properties/mine');
+    final data = (res.data as List).cast<Map<String, dynamic>>();
+    _myItems
+      ..clear()
+      ..addAll(data.map(Property.fromJson));
     notifyListeners();
   }
 
+  Future<Property> fetchById(String id) async {
+    final res = await _api.get('/properties/$id');
+    final p = Property.fromJson(res.data as Map<String, dynamic>);
+    final idx = _listings.indexWhere((e) => e.id == id);
+    if (idx >= 0) _listings[idx] = p;
+    notifyListeners();
+    return p;
+  }
+
   Property? getById(String id) {
-    try {
-      return _listings.firstWhere((p) => p.id == id);
-    } catch (_) {
-      return null;
+    for (final p in _listings) {
+      if (p.id == id) return p;
     }
+    for (final p in _myItems) {
+      if (p.id == id) return p;
+    }
+    return null;
   }
 
   List<Property> get featuredListings =>
@@ -77,8 +104,7 @@ class PropertyProvider with ChangeNotifier {
   List<Property> get recentListings =>
       _listings.where((p) => p.isRecentlyPosted).take(4).toList();
 
-  List<Property> get myListings =>
-      _listings.where((p) => p.isMine).toList();
+  List<Property> get myListings => _myItems;
 
   /// Tab label → matching listingType key.
   bool _tabMatches(String tab, Property p) {
@@ -175,19 +201,14 @@ class PropertyProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addListing(Property property) async {
-    _listings.insert(0, property);
+  /// Create a listing via the API. Throws [ApiException] (e.g. quota reached).
+  Future<Property> createListing(Map<String, dynamic> payload) async {
+    final res = await _api.post('/properties', body: payload);
+    final p = Property.fromJson(res.data as Map<String, dynamic>);
+    _listings.insert(0, p);
+    _myItems.insert(0, p);
     notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final mine = _listings.where((p) => p.isMine).toList();
-      await prefs.setStringList(
-        _storageKey,
-        mine.map((p) => jsonEncode(p.toJson())).toList(),
-      );
-    } catch (e) {
-      debugPrint('Error saving listing: $e');
-    }
+    return p;
   }
 
   /// Legacy signature kept for older screens still calling it directly.

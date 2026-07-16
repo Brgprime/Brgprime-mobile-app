@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/providers/property_provider.dart';
 import '../../../core/providers/notifications_provider.dart';
+import '../../../core/services/api_client.dart';
 
 /// Admin console — ports `AdminView.vue` (Overview / Users / Listings /
 /// Revenue / Analytics / Reports tabs). Reachable from Profile.
@@ -17,16 +17,92 @@ class _AdminScreenState extends State<AdminScreen> {
   int _tab = 0;
   static const _tabs = ['Overview', 'Users', 'Listings', 'Revenue', 'Analytics', 'Reports'];
 
-  final _users = [
-    {'name': 'Tunde Adeyemi', 'email': 'tunde@example.com', 'status': 'Active'},
-    {'name': 'Sarah Williams', 'email': 'sarah@homes.ng', 'status': 'Active'},
-    {'name': 'Emeka Johnson', 'email': 'emeka@realty.ng', 'status': 'Disabled'},
-    {'name': 'Amara Peters', 'email': 'amara@prime.ng', 'status': 'Active'},
-    {'name': 'Chioma Obi', 'email': 'chioma@brg.ng', 'status': 'Active'},
-    {'name': 'Prime Properties', 'email': 'hello@prime.ng', 'status': 'Active'},
-    {'name': 'Lagos Homes', 'email': 'info@lagoshomes.ng', 'status': 'Active'},
-    {'name': 'Funmi Adeleke', 'email': 'funmi@brg.ng', 'status': 'Active'},
-  ];
+  final _api = ApiClient.instance;
+  List<Map<String, dynamic>> _users = [];
+  List<Map<String, dynamic>> _listings = [];
+  bool _loadingUsers = true;
+  bool _loadingListings = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUsers();
+    _loadListings();
+  }
+
+  Future<void> _loadUsers() async {
+    try {
+      final res = await _api.get('/admin/users');
+      setState(() {
+        _users = (res.data as List).cast<Map<String, dynamic>>();
+        _loadingUsers = false;
+      });
+    } on ApiException {
+      setState(() => _loadingUsers = false);
+    }
+  }
+
+  Future<void> _loadListings() async {
+    try {
+      final res = await _api.get('/admin/listings');
+      setState(() {
+        _listings = (res.data as List).cast<Map<String, dynamic>>();
+        _loadingListings = false;
+      });
+    } on ApiException {
+      setState(() => _loadingListings = false);
+    }
+  }
+
+  void _snack(String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> _setUserStatus(Map<String, dynamic> u) async {
+    final next = u['status'] == 'active' ? 'disabled' : 'active';
+    try {
+      await _api.patch('/admin/users/${u['id']}/status', body: {'status': next});
+      setState(() => u['status'] = next);
+      _snack('${u['name']} ${next == 'disabled' ? 'disabled' : 'enabled'}.');
+    } on ApiException catch (e) {
+      _snack(e.message);
+    }
+  }
+
+  Future<void> _setUserRole(Map<String, dynamic> u) async {
+    final makeAdmin = u['role'] != 'admin';
+    try {
+      await _api.patch('/admin/users/${u['id']}/role',
+          body: {'role': makeAdmin ? 'admin' : 'user'});
+      setState(() => u['role'] = makeAdmin ? 'admin' : 'user');
+      _snack(makeAdmin ? '${u['name']} is now an admin.' : 'Admin access removed.');
+    } on ApiException catch (e) {
+      _snack(e.message);
+    }
+  }
+
+  Future<void> _listingAction(Map<String, dynamic> l, String action) async {
+    try {
+      final res = await _api.patch('/admin/listings/${l['id']}', body: {'action': action});
+      final data = res.data as Map<String, dynamic>;
+      setState(() {
+        l['isVerified'] = data['isVerified'];
+        l['adminStatus'] = data['adminStatus'];
+      });
+      _snack(res.message ?? 'Listing updated.');
+    } on ApiException catch (e) {
+      _snack(e.message);
+    }
+  }
+
+  Future<void> _deleteListing(Map<String, dynamic> l) async {
+    try {
+      await _api.delete('/admin/listings/${l['id']}');
+      setState(() => _listings.removeWhere((x) => x['id'] == l['id']));
+      _snack('Listing deleted.');
+    } on ApiException catch (e) {
+      _snack(e.message);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -262,16 +338,12 @@ class _AdminScreenState extends State<AdminScreen> {
 
   // ── Users ────────────────────────────────────────────────
   List<Widget> _usersTab() {
-    final active = _users.where((u) => u['status'] == 'Active').length;
+    if (_loadingUsers) {
+      return [const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))];
+    }
+    final active = _users.where((u) => u['status'] == 'active').length;
     final disabled = _users.length - active;
     return [
-      TextField(
-        decoration: const InputDecoration(
-          hintText: 'Search users by name or email...',
-          prefixIcon: Icon(Icons.search),
-        ),
-      ),
-      const SizedBox(height: 14),
       Row(children: [
         _tile3('${_users.length}', 'Total Users', AppColors.secondary),
         const SizedBox(width: 10),
@@ -283,22 +355,10 @@ class _AdminScreenState extends State<AdminScreen> {
       _cardBox(
         child: Column(
           children: [
-            const Row(children: [
-              Text('USER',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary)),
-              Spacer(),
-              Text('STATUS',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary)),
-            ]),
-            const Divider(),
             ..._users.map((u) {
-              final isActive = u['status'] == 'Active';
+              final isActive = u['status'] == 'active';
+              final isAdmin = u['role'] == 'admin';
+              final name = (u['name'] ?? '?').toString();
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
@@ -306,7 +366,7 @@ class _AdminScreenState extends State<AdminScreen> {
                     CircleAvatar(
                       radius: 18,
                       backgroundColor: AppColors.borderLight,
-                      child: Text(u['name']![0],
+                      child: Text(name.isNotEmpty ? name[0] : '?',
                           style: const TextStyle(
                               color: AppColors.secondary,
                               fontWeight: FontWeight.w700)),
@@ -316,19 +376,42 @@ class _AdminScreenState extends State<AdminScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(u['name']!,
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(name,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.secondary)),
+                              ),
+                              if (isAdmin) ...[
+                                const SizedBox(width: 6),
+                                _statusPill('Admin', AppColors.primary),
+                              ],
+                            ],
+                          ),
+                          Text((u['email'] ?? '').toString(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.secondary)),
-                          Text(u['email']!,
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary)),
+                                  fontSize: 12, color: AppColors.textSecondary)),
                         ],
                       ),
                     ),
-                    _statusPill(u['status']!,
+                    _statusPill(isActive ? 'Active' : 'Disabled',
                         isActive ? AppColors.success : AppColors.error),
+                    PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_vert, color: AppColors.textSecondary),
+                      onSelected: (v) {
+                        if (v == 'status') _setUserStatus(u);
+                        if (v == 'role') _setUserRole(u);
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(value: 'status', child: Text(isActive ? 'Disable' : 'Enable')),
+                        PopupMenuItem(value: 'role', child: Text(isAdmin ? 'Remove Admin' : 'Make Admin')),
+                      ],
+                    ),
                   ],
                 ),
               );
@@ -340,57 +423,66 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   // ── Listings ─────────────────────────────────────────────
+  Color _listingStatusColor(String s) => switch (s) {
+        'Active' => AppColors.success,
+        'Pending' => AppColors.warning,
+        'Disabled' => AppColors.error,
+        _ => AppColors.textSecondary,
+      };
+
   List<Widget> _listingsTab() {
-    final listings = context.watch<PropertyProvider>().listings;
+    if (_loadingListings) {
+      return [const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))];
+    }
+    final total = _listings.length;
+    final activeC = _listings.where((l) => l['adminStatus'] == 'Active').length;
+    final pendingC = _listings.where((l) => l['adminStatus'] == 'Pending').length;
+    final disabledC = _listings.where((l) => l['adminStatus'] == 'Disabled').length;
     return [
-      TextField(
-        decoration: const InputDecoration(
-          hintText: 'Search listings by title or location...',
-          prefixIcon: Icon(Icons.search),
-        ),
-      ),
-      const SizedBox(height: 14),
       Row(children: [
-        _tile3('33', 'Total', AppColors.secondary),
+        _tile3('$total', 'Total', AppColors.secondary),
         const SizedBox(width: 10),
-        _tile3('30', 'Active', AppColors.success),
+        _tile3('$activeC', 'Active', AppColors.success),
       ]),
       const SizedBox(height: 10),
       Row(children: [
-        _tile3('2', 'Pending', AppColors.warning),
+        _tile3('$pendingC', 'Pending', AppColors.warning),
         const SizedBox(width: 10),
-        _tile3('1', 'Disabled', AppColors.error),
+        _tile3('$disabledC', 'Disabled', AppColors.error),
       ]),
       const SizedBox(height: 16),
       _cardBox(
         child: Column(
-          children: listings.take(10).map((p) {
+          children: _listings.map((l) {
+            final status = (l['adminStatus'] ?? 'Active').toString();
+            final verified = l['isVerified'] == true;
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: p.coverImage.startsWith('assets/')
-                          ? Image.asset(p.coverImage, fit: BoxFit.cover)
-                          : Container(color: AppColors.borderLight),
-                    ),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                        color: AppColors.borderLight,
+                        borderRadius: BorderRadius.circular(8)),
+                    child: Icon(
+                        verified ? Icons.verified : Icons.home_work_outlined,
+                        color: verified ? AppColors.success : AppColors.textSecondary,
+                        size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(p.title,
+                        Text((l['title'] ?? '').toString(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.secondary)),
-                        Text(p.address,
+                        Text((l['address'] ?? '').toString(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -398,8 +490,26 @@ class _AdminScreenState extends State<AdminScreen> {
                       ],
                     ),
                   ),
-                  _statusPill(p.isVerified ? 'Active' : 'Pending',
-                      p.isVerified ? AppColors.success : AppColors.warning),
+                  _statusPill(status, _listingStatusColor(status)),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, color: AppColors.textSecondary),
+                    onSelected: (v) {
+                      if (v == 'delete') {
+                        _deleteListing(l);
+                      } else {
+                        _listingAction(l, v);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'toggleVerified', child: Text(verified ? 'Unverify' : 'Verify')),
+                      if (status == 'Pending')
+                        const PopupMenuItem(value: 'approve', child: Text('Approve')),
+                      PopupMenuItem(
+                          value: status == 'Disabled' ? 'enable' : 'disable',
+                          child: Text(status == 'Disabled' ? 'Enable' : 'Disable')),
+                      const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: AppColors.error))),
+                    ],
+                  ),
                 ],
               ),
             );

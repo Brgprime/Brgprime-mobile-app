@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:pinput/pinput.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/providers/user_provider.dart';
+import '../../../core/services/api_client.dart';
 import '../../../shared/widgets/brand_logo.dart';
 import '../widgets/social_login_button.dart';
 
@@ -26,7 +27,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _otp = TextEditingController();
   bool _obscure = true;
   bool _agree = false;
+  bool _loading = false;
+  bool _verifying = false;
   String? _error;
+  String? _otpError;
 
   @override
   void dispose() {
@@ -36,7 +40,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _submitDetails() {
+  Future<void> _submitDetails() async {
     if (_password.text.length < 8) {
       setState(() => _error = 'Password must be at least 8 characters.');
       return;
@@ -51,19 +55,64 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     setState(() {
       _error = null;
-      _step = 2;
+      _loading = true;
     });
+    try {
+      final data = await context.read<UserProvider>().register(
+            firstName: _first.text.trim(),
+            lastName: _last.text.trim(),
+            email: _email.text.trim(),
+            phone: '0${_phone.text.trim()}',
+            password: _password.text,
+          );
+      // Dev convenience: prefill the code when no email provider is configured.
+      if (data['devOtp'] is String) _otp.text = data['devOtp'] as String;
+      setState(() {
+        _otpError = null;
+        _step = 2;
+      });
+    } on ApiException catch (e) {
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _verify() async {
-    setState(() => _step = 3);
-    await context.read<UserProvider>().login(
-          name: '${_first.text} ${_last.text}'.trim(),
-          email: _email.text,
-          phone: '0${_phone.text}',
-        );
-    await Future.delayed(const Duration(seconds: 2));
-    if (mounted) context.go('/dashboard');
+    if (_verifying) return;
+    setState(() {
+      _verifying = true;
+      _otpError = null;
+    });
+    try {
+      await context.read<UserProvider>().verifyOtp(
+            email: _email.text.trim(),
+            code: _otp.text.trim(),
+          );
+      setState(() => _step = 3);
+      await Future.delayed(const Duration(milliseconds: 1500));
+      if (mounted) context.go('/dashboard');
+    } on ApiException catch (e) {
+      setState(() {
+        _otpError = e.message;
+        _otp.clear();
+      });
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    setState(() {
+      _otpError = null;
+      _otp.clear();
+    });
+    try {
+      final data = await context.read<UserProvider>().resendOtp(_email.text.trim());
+      if (data['devOtp'] is String) _otp.text = data['devOtp'] as String;
+    } on ApiException catch (e) {
+      setState(() => _otpError = e.message);
+    }
   }
 
   @override
@@ -231,8 +280,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         SizedBox(
           height: 52,
           child: ElevatedButton(
-              onPressed: _submitDetails,
-              child: const Text('Create Account')),
+              onPressed: _loading ? null : _submitDetails,
+              child: _loading
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
+                  : const Text('Create Account')),
         ),
         const SizedBox(height: 18),
         Row(
@@ -349,18 +404,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
             onCompleted: (_) => _verify(),
           ),
         ),
+        if (_otpError != null) ...[
+          const SizedBox(height: 12),
+          Center(
+            child: Text(_otpError!,
+                style: const TextStyle(color: AppColors.error, fontSize: 12)),
+          ),
+        ],
         const SizedBox(height: 16),
-        const Center(
-          child: Text.rich(
-            TextSpan(
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-              children: [
-                TextSpan(text: "Didn't get it? "),
-                TextSpan(
-                    text: 'Resend code',
-                    style: TextStyle(
-                        color: AppColors.primary, fontWeight: FontWeight.w700)),
-              ],
+        Center(
+          child: GestureDetector(
+            onTap: _resend,
+            child: const Text.rich(
+              TextSpan(
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                children: [
+                  TextSpan(text: "Didn't get it? "),
+                  TextSpan(
+                      text: 'Resend code',
+                      style: TextStyle(
+                          color: AppColors.primary, fontWeight: FontWeight.w700)),
+                ],
+              ),
             ),
           ),
         ),
@@ -368,7 +433,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         SizedBox(
           height: 52,
           child: ElevatedButton(
-              onPressed: _verify, child: const Text('Verify & Continue')),
+              onPressed: _verifying ? null : _verify,
+              child: _verifying
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
+                  : const Text('Verify & Continue')),
         ),
         const SizedBox(height: 12),
         Center(

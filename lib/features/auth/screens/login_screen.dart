@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/providers/user_provider.dart';
+import '../../../core/services/api_client.dart';
 import '../../../shared/widgets/brand_logo.dart';
 import '../widgets/social_login_button.dart';
 
@@ -37,14 +38,17 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
       _loading = true;
     });
-    await Future.delayed(const Duration(milliseconds: 900));
-    if (!mounted) return;
-    await context.read<UserProvider>().login(
-          name: 'Tunde Adeyemi',
-          email: _email.text.isEmpty ? 'tunde@example.com' : _email.text,
-          phone: '08012345678',
-        );
-    if (mounted) context.go('/dashboard');
+    try {
+      await context.read<UserProvider>().login(
+            email: _email.text.trim(),
+            password: _password.text,
+          );
+      if (mounted) context.go('/dashboard');
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override

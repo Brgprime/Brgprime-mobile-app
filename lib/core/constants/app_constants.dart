@@ -182,6 +182,12 @@ class AppConstants {
   static const String apiVersion = 'v1';
   static const Duration apiTimeout = Duration(seconds: 30);
 
+  // Base URL of the BRG Prime REST backend (path-prefixed with /api).
+  // Live backend on Render — works from an emulator or a real device.
+  // For local backend dev instead, use 'http://10.0.2.2:4000/api' (Android
+  // emulator) or 'http://localhost:4000/api' (iOS simulator).
+  static const String apiUrl = 'https://brg-prime-api.onrender.com/api';
+
   // Storage Keys
   static const String tokenKey = 'auth_token';
   static const String userKey = 'user_data';

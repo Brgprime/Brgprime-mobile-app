@@ -43,6 +43,9 @@ class AppRouter {
   /// [UserProvider] on login/logout and seeded from `main()`.
   static bool isAuthenticated = false;
 
+  /// Synchronous admin flag; gates the /admin route. Kept in sync by [UserProvider].
+  static bool isAdmin = false;
+
   static GoRouter createRouter(bool hasCompletedOnboarding, bool isLoggedIn) {
     isAuthenticated = isLoggedIn;
     return GoRouter(
@@ -57,6 +60,8 @@ class AppRouter {
         if (isAuthenticated && isPublic && path != '/onboarding') {
           return '/dashboard';
         }
+        // Admin route requires an admin role.
+        if (path == '/admin' && !isAdmin) return '/dashboard';
         return null;
       },
       routes: [

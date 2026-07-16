@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/subscription_provider.dart';
 import '../../../core/providers/property_provider.dart';
+import '../../../core/services/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/paystack_modal.dart';
 
@@ -375,14 +377,36 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
 
   Future<void> _choosePlan(
       BuildContext context, Plan p, SubscriptionProvider sub) async {
+    final billing = _annual ? 'annual' : 'monthly';
+    final messenger = ScaffoldMessenger.of(context);
+
     if (p.id == 'free') {
-      await sub.subscribe('free');
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+      try {
+        await sub.subscribe('free');
+        messenger.showSnackBar(
             const SnackBar(content: Text('You are now on the Free Plan.')));
+      } on ApiException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
       }
       return;
     }
+
+    // Real Paystack: open the secure checkout, then verify on return.
+    if (sub.paystackEnabled) {
+      try {
+        final init = await sub.initializePaystack(p.id, billing: billing);
+        final url = init['authorizationUrl'] as String;
+        final reference = init['reference'] as String;
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+        if (!context.mounted) return;
+        await _verifyDialog(context, sub, reference, p.name);
+      } on ApiException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
+
+    // Dev fallback (no Paystack keys) — simulated modal.
     final price = _displayPrice(p) * (_annual ? 12 : 1);
     final ok = await PaystackModal.show(
       context,
@@ -392,12 +416,64 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       successText: '${p.name} activated — enjoy your new plan!',
     );
     if (ok == true) {
-      await sub.subscribe(p.id);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      try {
+        await sub.subscribe(p.id, billing: billing);
+        messenger.showSnackBar(SnackBar(
             content: Text('${p.name} activated — enjoy your new plan!')));
+      } on ApiException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
       }
     }
+  }
+
+  Future<void> _verifyDialog(BuildContext context, SubscriptionProvider sub,
+      String reference, String planName) async {
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        bool verifying = false;
+        return StatefulBuilder(
+          builder: (ctx, setLocal) => AlertDialog(
+            title: const Text('Complete payment'),
+            content: Text(
+                'Finish the payment in your browser, then tap Verify to activate your $planName.'),
+            actions: [
+              TextButton(
+                onPressed: verifying ? null : () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: verifying
+                    ? null
+                    : () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        setLocal(() => verifying = true);
+                        try {
+                          await sub.verifyPaystack(reference);
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          messenger.showSnackBar(SnackBar(
+                              content: Text(
+                                  '$planName activated — enjoy your new plan!')));
+                        } on ApiException catch (e) {
+                          setLocal(() => verifying = false);
+                          messenger.showSnackBar(
+                              SnackBar(content: Text(e.message)));
+                        }
+                      },
+                child: verifying
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Text('Verify'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Widget _crossBenefits() {

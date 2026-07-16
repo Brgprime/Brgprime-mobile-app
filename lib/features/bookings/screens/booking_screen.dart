@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/providers/property_provider.dart';
+import '../../../core/services/api_client.dart';
 import '../../../core/utils/price_format.dart';
 
 class BookingScreen extends StatefulWidget {
@@ -42,13 +43,28 @@ class _BookingScreenState extends State<BookingScreen> {
           const SnackBar(content: Text('Please fill in all required fields.')));
       return;
     }
+    final id = GoRouterState.of(context).uri.queryParameters['id'];
     setState(() => _state = 1);
-    await Future.delayed(const Duration(milliseconds: 1200));
-    if (!mounted) return;
-    setState(() => _state = 2);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(
-            'Viewing confirmed for ${DateFormat('MMM d, yyyy').format(_date!)} at $_time!')));
+    try {
+      await ApiClient.instance.post('/viewings', body: {
+        'propertyId': id,
+        'fullName': _name.text,
+        'phone': _phone.text.startsWith('0') ? _phone.text : '0${_phone.text}',
+        'email': _email.text,
+        'date': DateFormat('yyyy-MM-dd').format(_date!),
+        'time': _time,
+        'message': _message.text,
+      });
+      if (!mounted) return;
+      setState(() => _state = 2);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              'Viewing confirmed for ${DateFormat('MMM d, yyyy').format(_date!)} at $_time!')));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _state = 0);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   @override

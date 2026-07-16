@@ -1,62 +1,62 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../services/api_client.dart';
 
 class FavoritesProvider with ChangeNotifier {
-  static const String _storageKey = 'saved_property_ids';
+  final ApiClient _api = ApiClient.instance;
+
   Set<String> _savedIds = {};
   bool _isLoading = true;
-
-  FavoritesProvider() {
-    _loadFavorites();
-  }
 
   Set<String> get savedIds => _savedIds;
   bool get isLoading => _isLoading;
 
-  bool isFavorite(String propertyId) {
-    return _savedIds.contains(propertyId);
-  }
+  bool isFavorite(String propertyId) => _savedIds.contains(propertyId);
 
-  Future<void> _loadFavorites() async {
+  Future<void> fetch() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedList = prefs.getStringList(_storageKey) ?? [];
-      _savedIds = savedList.toSet();
-    } catch (e) {
-      debugPrint('Error loading favorites: $e');
+      final res = await _api.get('/favorites/ids');
+      final ids = ((res.data as Map)['ids'] as List).cast<String>();
+      _savedIds = ids.toSet();
+    } on ApiException {
+      // Not logged in yet — leave empty.
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
+  /// Optimistic toggle; reconciles with the server response.
   Future<void> toggleFavorite(String propertyId) async {
-    if (_savedIds.contains(propertyId)) {
+    final was = _savedIds.contains(propertyId);
+    if (was) {
       _savedIds.remove(propertyId);
     } else {
       _savedIds.add(propertyId);
     }
     notifyListeners();
-    
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_storageKey, _savedIds.toList());
-    } catch (e) {
-      debugPrint('Error saving favorites: $e');
+      final res = await _api.post('/favorites/$propertyId/toggle');
+      final saved = (res.data as Map)['saved'] == true;
+      if (saved) {
+        _savedIds.add(propertyId);
+      } else {
+        _savedIds.remove(propertyId);
+      }
+      notifyListeners();
+    } on ApiException {
+      // Revert on failure.
+      if (was) {
+        _savedIds.add(propertyId);
+      } else {
+        _savedIds.remove(propertyId);
+      }
+      notifyListeners();
     }
   }
 
   Future<void> removeFavorite(String propertyId) async {
     if (_savedIds.contains(propertyId)) {
-      _savedIds.remove(propertyId);
-      notifyListeners();
-      
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setStringList(_storageKey, _savedIds.toList());
-      } catch (e) {
-        debugPrint('Error removing favorite: $e');
-      }
+      await toggleFavorite(propertyId);
     }
   }
 }

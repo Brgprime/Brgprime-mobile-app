@@ -1,8 +1,7 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/data/mock_data.dart';
+import '../../../core/services/api_client.dart';
 
 class ForumScreen extends StatefulWidget {
   const ForumScreen({super.key});
@@ -14,16 +13,43 @@ class ForumScreen extends StatefulWidget {
 class _ForumScreenState extends State<ForumScreen> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
-  late List<Map<String, dynamic>> _messages;
+  final _api = ApiClient.instance;
+  List<Map<String, dynamic>> _messages = [];
   bool _typing = false;
+  bool _sending = false;
 
   @override
   void initState() {
     super.initState();
-    _messages = MockData.forumMessages
-        .map((m) => Map<String, dynamic>.from(m))
-        .toList();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await _api.get('/forum/messages');
+      final data = (res.data as List).cast<Map<String, dynamic>>();
+      setState(() => _messages = data.map(_mapMsg).toList());
+    } on ApiException {
+      // ignore
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+  }
+
+  Map<String, dynamic> _mapMsg(Map<String, dynamic> m) => {
+        'id': m['id'],
+        'sender': m['sender'],
+        'text': m['text'],
+        'time': _fmt(m['time'] ?? m['createdAt']),
+        'isMe': m['isMe'] == true,
+        'avatar': m['avatar'] ?? '',
+      };
+
+  String _fmt(dynamic iso) {
+    final t = DateTime.tryParse(iso?.toString() ?? '')?.toLocal();
+    if (t == null) return _now();
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final m = t.minute.toString().padLeft(2, '0');
+    return '$h:$m ${t.hour < 12 ? 'AM' : 'PM'}';
   }
 
   @override
@@ -47,24 +73,38 @@ class _ForumScreenState extends State<ForumScreen> {
     return '$h:$m ${t.period == DayPeriod.am ? 'AM' : 'PM'}';
   }
 
-  void _send() {
+  Future<void> _send() async {
     final text = _controller.text.trim();
-    if (text.isEmpty) return;
-    setState(() {
-      _messages.add({'id': 'u${_messages.length}', 'sender': 'Me', 'text': text, 'time': _now(), 'isMe': true, 'avatar': ''});
-      _controller.clear();
-      _typing = true;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
-    Future.delayed(const Duration(milliseconds: 2200), () {
-      if (!mounted) return;
-      final reply = MockData.forumReplies[Random().nextInt(MockData.forumReplies.length)];
+    if (text.isEmpty || _sending) return;
+    _sending = true;
+    _controller.clear();
+    try {
+      final res = await _api.post('/forum/messages', body: {'text': text});
+      final data = res.data as Map<String, dynamic>;
       setState(() {
-        _typing = false;
-        _messages.add({'id': 'r${_messages.length}', 'sender': 'Lagos Homes Realty', 'text': reply, 'time': _now(), 'isMe': false, 'avatar': 'https://api.dicebear.com/7.x/avataaars/png?seed=lagos'});
+        _messages.add(_mapMsg(data['message'] as Map<String, dynamic>));
+        _typing = true;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
-    });
+      await Future.delayed(const Duration(milliseconds: 1800));
+      if (!mounted) return;
+      setState(() {
+        _typing = false;
+        if (data['reply'] != null) {
+          _messages.add(_mapMsg(data['reply'] as Map<String, dynamic>));
+        }
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+    } on ApiException catch (e) {
+      _controller.text = text;
+      if (mounted) {
+        setState(() => _typing = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      _sending = false;
+    }
   }
 
   @override

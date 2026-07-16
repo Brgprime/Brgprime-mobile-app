@@ -10,9 +10,13 @@ import 'core/providers/property_provider.dart';
 import 'core/providers/tenant_provider.dart';
 import 'core/providers/subscription_provider.dart';
 import 'core/providers/notifications_provider.dart';
+import 'core/services/api_client.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Load the stored JWT into the API client before anything renders.
+  await ApiClient.instance.loadToken();
 
   final prefs = await SharedPreferences.getInstance();
   final hasCompletedOnboarding =

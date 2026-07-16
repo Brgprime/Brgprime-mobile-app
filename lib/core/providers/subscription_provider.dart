@@ -1,6 +1,5 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../services/api_client.dart';
 
 /// A subscription plan definition (mirrors web `stores/subscription.js` PLANS).
 class Plan {
@@ -101,15 +100,15 @@ const List<Plan> kPlans = [
 ];
 
 class SubscriptionProvider with ChangeNotifier {
+  final ApiClient _api = ApiClient.instance;
+
   String _planId = 'free';
   int _premiumUsed = 0;
   int _boostsUsed = 0;
   DateTime? _renewsAt;
   List<Map<String, dynamic>> _history = [];
-
-  SubscriptionProvider() {
-    _load();
-  }
+  int _listingsUsed = 0;
+  bool _paystackEnabled = false;
 
   static Plan getPlan(String id) =>
       kPlans.firstWhere((p) => p.id == id, orElse: () => kPlans.first);
@@ -127,69 +126,64 @@ class SubscriptionProvider with ChangeNotifier {
   int get boostsRemaining => (boostLimit - _boostsUsed).clamp(0, boostLimit);
   DateTime? get renewsAt => _renewsAt;
   List<Map<String, dynamic>> get history => _history;
-
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    _planId = prefs.getString('sub_plan') ?? 'free';
-    _premiumUsed = prefs.getInt('sub_premium_used') ?? 0;
-    _boostsUsed = prefs.getInt('sub_boosts_used') ?? 0;
-    final r = prefs.getString('sub_renews_at');
-    _renewsAt = r != null ? DateTime.tryParse(r) : null;
-    final h = prefs.getString('sub_history');
-    if (h != null) {
-      _history = List<Map<String, dynamic>>.from(jsonDecode(h));
-    }
-    notifyListeners();
-  }
+  int get listingsUsed => _listingsUsed;
+  bool get paystackEnabled => _paystackEnabled;
 
   bool canPostListing(int currentCount) => currentCount < listingLimit;
 
-  Future<void> subscribe(String planId) async {
-    final p = getPlan(planId);
-    _planId = planId;
-    _premiumUsed = 0;
-    _boostsUsed = 0;
-    if (planId != 'free') {
-      _renewsAt = DateTime.now().add(const Duration(days: 30));
-      _history.insert(0, {
-        'plan': p.name,
-        'amount': p.price,
-        'date': DateTime.now().toIso8601String(),
-      });
-      if (_history.length > 50) _history = _history.sublist(0, 50);
-    } else {
-      _renewsAt = null;
+  Future<void> fetch() async {
+    try {
+      final res = await _api.get('/subscriptions/me');
+      _apply(res.data as Map<String, dynamic>);
+    } on ApiException {
+      // not logged in
     }
-    await _persist();
     notifyListeners();
   }
 
-  Future<bool> usePremium() async {
-    if (premiumRemaining <= 0) return false;
-    _premiumUsed++;
-    await _persist();
-    notifyListeners();
-    return true;
-  }
-
-  Future<bool> useBoost() async {
-    if (boostsRemaining <= 0) return false;
-    _boostsUsed++;
-    await _persist();
-    notifyListeners();
-    return true;
-  }
-
-  Future<void> _persist() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('sub_plan', _planId);
-    await prefs.setInt('sub_premium_used', _premiumUsed);
-    await prefs.setInt('sub_boosts_used', _boostsUsed);
-    if (_renewsAt != null) {
-      await prefs.setString('sub_renews_at', _renewsAt!.toIso8601String());
-    } else {
-      await prefs.remove('sub_renews_at');
+  Future<void> fetchPaystackConfig() async {
+    try {
+      final res = await _api.get('/payments/paystack/config');
+      _paystackEnabled = (res.data as Map)['enabled'] == true;
+    } on ApiException {
+      _paystackEnabled = false;
     }
-    await prefs.setString('sub_history', jsonEncode(_history));
+    notifyListeners();
+  }
+
+  /// Free plan, or a paid plan in dev mode (no Paystack keys).
+  Future<void> subscribe(String planId, {String billing = 'monthly'}) async {
+    final res = await _api.post('/subscriptions/subscribe',
+        body: {'planId': planId, 'billing': billing});
+    _apply(res.data as Map<String, dynamic>);
+    notifyListeners();
+  }
+
+  /// Real Paystack — returns { authorizationUrl, reference, ... }.
+  Future<Map<String, dynamic>> initializePaystack(String planId,
+      {String billing = 'monthly'}) async {
+    final res = await _api.post('/payments/paystack/initialize',
+        body: {'planId': planId, 'billing': billing});
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<void> verifyPaystack(String reference) async {
+    final res = await _api.get('/payments/paystack/verify/$reference');
+    _apply(res.data as Map<String, dynamic>);
+    notifyListeners();
+  }
+
+  void _apply(Map<String, dynamic> s) {
+    _planId = s['planId'] as String? ?? _planId;
+    _premiumUsed = s['premiumUsed'] as int? ?? 0;
+    _boostsUsed = s['boostsUsed'] as int? ?? 0;
+    final r = s['renewsAt'];
+    _renewsAt = r is String ? DateTime.tryParse(r) : null;
+    if (s['listingsUsed'] != null) _listingsUsed = s['listingsUsed'] as int;
+    if (s['history'] is List) {
+      _history = (s['history'] as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+    }
   }
 }

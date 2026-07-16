@@ -6,6 +6,16 @@ import '../../../core/providers/notifications_provider.dart';
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
 
+  String _relTime(String iso) {
+    final t = DateTime.tryParse(iso);
+    if (t == null) return '';
+    final d = DateTime.now().difference(t);
+    if (d.inMinutes < 1) return 'just now';
+    if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+    if (d.inHours < 24) return '${d.inHours} hr${d.inHours > 1 ? 's' : ''} ago';
+    return '${d.inDays} day${d.inDays > 1 ? 's' : ''} ago';
+  }
+
   ({IconData icon, Color color}) _style(String type) {
     switch (type) {
       case 'success':
@@ -110,7 +120,7 @@ class NotificationsScreen extends StatelessWidget {
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.secondary)),
                               ),
-                              Text(n.time,
+                              Text(_relTime(n.time),
                                   style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.textSecondary)),

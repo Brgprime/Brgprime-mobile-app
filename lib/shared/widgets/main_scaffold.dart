@@ -4,15 +4,37 @@ import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../core/providers/user_provider.dart';
 import '../../core/providers/notifications_provider.dart';
+import '../../core/providers/property_provider.dart';
+import '../../core/providers/favorites_provider.dart';
+import '../../core/providers/subscription_provider.dart';
 import '../../core/theme/app_colors.dart';
 import 'app_drawer.dart';
 
 /// Authenticated app shell: navy off-canvas drawer + sticky white top bar.
-/// Ports `AppLayout.vue` + `TopNav.vue`.
-class MainScaffold extends StatelessWidget {
+/// Ports `AppLayout.vue` + `TopNav.vue`. Loads shared data once on entry.
+class MainScaffold extends StatefulWidget {
   final Widget child;
 
   const MainScaffold({super.key, required this.child});
+
+  @override
+  State<MainScaffold> createState() => _MainScaffoldState();
+}
+
+class _MainScaffoldState extends State<MainScaffold> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = context;
+      ctx.read<PropertyProvider>().ensureLoaded();
+      ctx.read<PropertyProvider>().fetchMine().catchError((_) {});
+      ctx.read<FavoritesProvider>().fetch();
+      ctx.read<SubscriptionProvider>().fetch();
+      ctx.read<SubscriptionProvider>().fetchPaystackConfig();
+      ctx.read<NotificationsProvider>().fetch();
+    });
+  }
 
   static const Map<String, List<String>> _titleMap = {
     '/dashboard': ['Home', ''],
@@ -124,7 +146,7 @@ class MainScaffold extends StatelessWidget {
           ),
         ),
       ),
-      body: child,
+      body: widget.child,
     );
   }
 }

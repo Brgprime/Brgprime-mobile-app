@@ -164,7 +164,9 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
         ),
         const SizedBox(height: 12),
         Expanded(
-          child: results.isEmpty
+          child: (store.loading && store.listings.isEmpty)
+              ? const Center(child: CircularProgressIndicator())
+              : results.isEmpty
               ? _emptyState(store)
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
