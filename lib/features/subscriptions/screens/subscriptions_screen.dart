@@ -348,31 +348,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       ),
     );
 
-    if (!p.popular) return card;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Padding(padding: const EdgeInsets.only(top: 10), child: card),
-        Positioned(
-          top: -2,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-              decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(20)),
-              child: const Text('Most Popular',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700)),
-            ),
-          ),
-        ),
-      ],
-    );
+    return card;
   }
 
   Future<void> _choosePlan(
