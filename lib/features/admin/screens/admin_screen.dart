@@ -1,8 +1,13 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/providers/notifications_provider.dart';
 import '../../../core/services/api_client.dart';
+import '../widgets/user_detail_sheet.dart';
 
 /// Admin console — ports `AdminView.vue` (Overview / Users / Listings /
 /// Revenue / Analytics / Reports tabs). Reachable from Profile.
@@ -18,8 +23,11 @@ class _AdminScreenState extends State<AdminScreen> {
   static const _tabs = ['Overview', 'Users', 'Listings', 'Revenue', 'Analytics', 'Reports'];
 
   final _api = ApiClient.instance;
+  final _money = NumberFormat.decimalPattern('en_NG');
   List<Map<String, dynamic>> _users = [];
   List<Map<String, dynamic>> _listings = [];
+  Map<String, dynamic>? _overview;
+  Map<String, dynamic>? _revenue;
   bool _loadingUsers = true;
   bool _loadingListings = true;
 
@@ -28,6 +36,73 @@ class _AdminScreenState extends State<AdminScreen> {
     super.initState();
     _loadUsers();
     _loadListings();
+    _loadOverview();
+    _loadRevenue();
+  }
+
+  Future<void> _loadOverview() async {
+    try {
+      final res = await _api.get('/admin/overview');
+      setState(() => _overview = res.data as Map<String, dynamic>);
+    } on ApiException {/* keep placeholders */}
+  }
+
+  Future<void> _loadRevenue() async {
+    try {
+      final res = await _api.get('/admin/revenue');
+      setState(() => _revenue = res.data as Map<String, dynamic>);
+    } on ApiException {/* keep placeholders */}
+  }
+
+  String _fmtMoney(num n) {
+    if (n >= 1e9) return '₦${(n / 1e9).toStringAsFixed(1)}B';
+    if (n >= 1e6) return '₦${(n / 1e6).toStringAsFixed(1)}M';
+    if (n >= 1e3) return '₦${(n / 1e3).toStringAsFixed(0)}k';
+    return '₦${_money.format(n)}';
+  }
+
+  Future<void> _exportTransactionsCsv() async {
+    final txns = (_revenue?['transactions'] as List?) ?? [];
+    if (txns.isEmpty) {
+      _snack('No transactions to export.');
+      return;
+    }
+    String esc(dynamic v) => '"${v.toString().replaceAll('"', '""')}"';
+    final rows = <String>[
+      ['Reference', 'Customer', 'Plan', 'Amount (NGN)', 'Status', 'Date'].map(esc).join(','),
+    ];
+    for (final t in txns) {
+      final date = DateTime.tryParse(t['date']?.toString() ?? '');
+      rows.add([
+        t['reference'], t['customer'], t['plan'], t['amount'], t['status'],
+        date != null ? DateFormat('yyyy-MM-dd').format(date) : '',
+      ].map(esc).join(','));
+    }
+    try {
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/brg-prime-transactions.csv');
+      await file.writeAsString(rows.join('\n'));
+      await SharePlus.instance.share(
+        ShareParams(files: [XFile(file.path)], subject: 'BRG Prime Transactions'),
+      );
+    } catch (e) {
+      _snack('Could not export CSV.');
+    }
+  }
+
+  Future<void> _showUserDetail(Map<String, dynamic> u) async {
+    Map<String, dynamic>? detail;
+    try {
+      final res = await _api.get('/admin/users/${u['id']}');
+      detail = res.data as Map<String, dynamic>;
+    } on ApiException {/* show basics */}
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => UserDetailSheet(base: u, detail: detail, money: _money),
+    );
   }
 
   Future<void> _loadUsers() async {
@@ -229,17 +304,25 @@ class _AdminScreenState extends State<AdminScreen> {
 
   // ── Overview ─────────────────────────────────────────────
   List<Widget> _overviewTab() {
+    final cards = (_overview?['cards'] as List?) ?? [];
+    String ov(int i, {bool money = false}) {
+      if (i >= cards.length) return '—';
+      final v = cards[i]['value'];
+      if (money && v is num) return _fmtMoney(v);
+      return v is num ? _money.format(v) : v.toString();
+    }
+    String delta(int i) => i < cards.length ? (cards[i]['delta']?.toString() ?? '') : '';
     return [
       Row(children: [
-        _statCard(Icons.people_outline, AppColors.primary, '5,284', 'Total Users', '+12%', AppColors.primary),
+        _statCard(Icons.people_outline, AppColors.primary, ov(0), 'Total Users', delta(0), AppColors.primary),
         const SizedBox(width: 12),
-        _statCard(Icons.apartment, AppColors.success, '12,401', 'Active Listings', '+8%', AppColors.success),
+        _statCard(Icons.apartment, AppColors.success, ov(1), 'Active Listings', delta(1), AppColors.success),
       ]),
       const SizedBox(height: 12),
       Row(children: [
-        _statCard(Icons.trending_up, AppColors.warning, '₦4.1M', 'Monthly Revenue', '+22%', AppColors.warning),
+        _statCard(Icons.trending_up, AppColors.warning, ov(2, money: true), 'Monthly Revenue', delta(2), AppColors.warning),
         const SizedBox(width: 12),
-        _statCard(Icons.person_add_alt, AppColors.secondary, '47', 'New Today', '+3', AppColors.textSecondary),
+        _statCard(Icons.person_add_alt, AppColors.secondary, ov(3), 'New Today', delta(3), AppColors.textSecondary),
       ]),
       const SizedBox(height: 16),
       _cardBox(
@@ -263,8 +346,11 @@ class _AdminScreenState extends State<AdminScreen> {
                     ],
                   ),
                 ),
-                const Text('₦14.3M',
-                    style: TextStyle(
+                Text(
+                    _revenue != null && (_revenue!['cards'] as List).isNotEmpty
+                        ? _fmtMoney(((_revenue!['cards'] as List)[0]['value'] as num?) ?? 0)
+                        : '—',
+                    style: const TextStyle(
                         color: AppColors.success,
                         fontWeight: FontWeight.w800,
                         fontSize: 18)),
@@ -404,10 +490,12 @@ class _AdminScreenState extends State<AdminScreen> {
                     PopupMenuButton<String>(
                       icon: const Icon(Icons.more_vert, color: AppColors.textSecondary),
                       onSelected: (v) {
+                        if (v == 'view') _showUserDetail(u);
                         if (v == 'status') _setUserStatus(u);
                         if (v == 'role') _setUserRole(u);
                       },
                       itemBuilder: (_) => [
+                        const PopupMenuItem(value: 'view', child: Text('View details')),
                         PopupMenuItem(value: 'status', child: Text(isActive ? 'Disable' : 'Enable')),
                         PopupMenuItem(value: 'role', child: Text(isAdmin ? 'Remove Admin' : 'Make Admin')),
                       ],
@@ -521,17 +609,21 @@ class _AdminScreenState extends State<AdminScreen> {
 
   // ── Revenue ──────────────────────────────────────────────
   List<Widget> _revenueTab() {
+    final cards = (_revenue?['cards'] as List?) ?? [];
+    final txns = (_revenue?['transactions'] as List?) ?? [];
+    num cardVal(int i) =>
+        (i < cards.length ? (cards[i]['value'] as num?) : null) ?? 0;
     return [
       Row(children: [
-        _statCard(Icons.attach_money, AppColors.success, '₦14.3M', 'Total', '', AppColors.success),
+        _statCard(Icons.attach_money, AppColors.success, _fmtMoney(cardVal(0)), 'Total', '', AppColors.success),
         const SizedBox(width: 12),
-        _statCard(Icons.calendar_today, AppColors.primary, '₦4.1M', 'This Month', '', AppColors.primary),
+        _statCard(Icons.calendar_today, AppColors.primary, _fmtMoney(cardVal(1)), 'This Month', '', AppColors.primary),
       ]),
       const SizedBox(height: 12),
       Row(children: [
-        _statCard(Icons.workspace_premium, AppColors.secondary, '₦8.9M', 'Subscriptions', '', AppColors.secondary),
+        _statCard(Icons.workspace_premium, AppColors.secondary, _fmtMoney(cardVal(2)), 'Subscriptions', '', AppColors.secondary),
         const SizedBox(width: 12),
-        _statCard(Icons.rocket_launch, AppColors.warning, '₦5.4M', 'Premium & Boosts', '', AppColors.warning),
+        _statCard(Icons.rocket_launch, AppColors.warning, _fmtMoney(cardVal(3)), 'Premium & Boosts', '', AppColors.warning),
       ]),
       const SizedBox(height: 16),
       _cardBox(
@@ -542,52 +634,48 @@ class _AdminScreenState extends State<AdminScreen> {
               children: [
                 const Text('Transactions',
                     style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.secondary)),
+                        fontWeight: FontWeight.w800, color: AppColors.secondary)),
                 const Spacer(),
-                TextButton(onPressed: () {}, child: const Text('Export CSV')),
+                TextButton(onPressed: _exportTransactionsCsv, child: const Text('Export CSV')),
               ],
             ),
-            ..._transactions.map((t) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(t[0],
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.secondary)),
-                            Text(t[1],
-                                style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary)),
-                          ],
+            if (txns.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Text('No transactions yet.',
+                    style: TextStyle(color: AppColors.textSecondary)),
+              )
+            else
+              ...txns.map((t) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(t['plan']?.toString() ?? '',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.secondary)),
+                              Text('${t['customer'] ?? ''} · ${t['status'] ?? ''}',
+                                  style: const TextStyle(
+                                      fontSize: 12, color: AppColors.textSecondary)),
+                            ],
+                          ),
                         ),
-                      ),
-                      Text(t[2],
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.secondary)),
-                    ],
-                  ),
-                )),
+                        Text('₦${_money.format((t['amount'] as num?) ?? 0)}',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.secondary)),
+                      ],
+                    ),
+                  )),
           ],
         ),
       ),
     ];
   }
-
-  static const _transactions = [
-    ['Silver Plan', 'Sarah Williams · Mar 5', '₦18,000'],
-    ['Bronze Plan', 'Emeka Johnson · Mar 4', '₦40,000'],
-    ['Gold Plan', 'Prime Properties · Mar 3', '₦64,000'],
-    ['Silver Plan', 'Amara Peters · Mar 2', '₦18,000'],
-    ['Bronze Plan', 'Lagos Homes · Mar 1', '₦40,000'],
-    ['Silver Plan', 'Chioma Obi · Feb 28', '₦18,000'],
-  ];
 
   // ── Analytics ────────────────────────────────────────────
   List<Widget> _analyticsTab() {
