@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../../core/theme/app_colors.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/services/api_client.dart';
+import '../../../core/providers/user_provider.dart';
 
 class ForumScreen extends StatefulWidget {
   const ForumScreen({super.key});
@@ -16,11 +20,14 @@ class _ForumScreenState extends State<ForumScreen> {
   final _api = ApiClient.instance;
   List<Map<String, dynamic>> _messages = [];
   bool _typing = false;
-  bool _sending = false;
+  int _membersOnline = 1;
+  String _myId = '';
+  io.Socket? _socket;
 
   @override
   void initState() {
     super.initState();
+    _myId = context.read<UserProvider>().id;
     _load();
   }
 
@@ -33,14 +40,54 @@ class _ForumScreenState extends State<ForumScreen> {
       // ignore
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+    _connectSocket();
   }
 
+  void _connectSocket() {
+    // Socket base = API base without the trailing /api.
+    final base = AppConstants.apiUrl.replaceFirst(RegExp(r'/api/?$'), '');
+    final socket = io.io(
+      base,
+      io.OptionBuilder()
+          .setTransports(['websocket', 'polling'])
+          .setAuth({'token': _api.token})
+          .build(),
+    );
+    _socket = socket;
+
+    socket.on('forum:message', (data) {
+      final m = Map<String, dynamic>.from(data as Map);
+      if (_messages.any((x) => x['id'] == m['id'])) return; // dedupe
+      if (!mounted) return;
+      setState(() {
+        _typing = false;
+        _messages.add(_mapMsg(m));
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+    });
+
+    socket.on('forum:presence', (data) {
+      if (!mounted) return;
+      setState(() => _membersOnline = (data as Map)['count'] as int? ?? 1);
+    });
+
+    socket.on('forum:typing', (_) {
+      if (!mounted) return;
+      setState(() => _typing = true);
+      Future.delayed(const Duration(milliseconds: 2500), () {
+        if (mounted) setState(() => _typing = false);
+      });
+    });
+  }
+
+  // History (REST) carries isMe; live (socket) carries senderId → compute isMe.
   Map<String, dynamic> _mapMsg(Map<String, dynamic> m) => {
         'id': m['id'],
         'sender': m['sender'],
         'text': m['text'],
         'time': _fmt(m['time'] ?? m['createdAt']),
-        'isMe': m['isMe'] == true,
+        'isMe': m['isMe'] == true ||
+            (m['senderId'] != null && m['senderId'] == _myId),
         'avatar': m['avatar'] ?? '',
       };
 
@@ -54,6 +101,7 @@ class _ForumScreenState extends State<ForumScreen> {
 
   @override
   void dispose() {
+    _socket?.dispose();
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
@@ -73,39 +121,16 @@ class _ForumScreenState extends State<ForumScreen> {
     return '$h:$m ${t.period == DayPeriod.am ? 'AM' : 'PM'}';
   }
 
-  Future<void> _send() async {
+  // Send over the socket; the broadcast echoes it back (incl. to us), so we
+  // don't append optimistically — the 'forum:message' handler adds it once.
+  void _send() {
     final text = _controller.text.trim();
-    if (text.isEmpty || _sending) return;
-    _sending = true;
+    if (text.isEmpty || _socket == null) return;
+    _socket!.emit('forum:send', {'text': text});
     _controller.clear();
-    try {
-      final res = await _api.post('/forum/messages', body: {'text': text});
-      final data = res.data as Map<String, dynamic>;
-      setState(() {
-        _messages.add(_mapMsg(data['message'] as Map<String, dynamic>));
-        _typing = true;
-      });
-      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
-      await Future.delayed(const Duration(milliseconds: 1800));
-      if (!mounted) return;
-      setState(() {
-        _typing = false;
-        if (data['reply'] != null) {
-          _messages.add(_mapMsg(data['reply'] as Map<String, dynamic>));
-        }
-      });
-      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
-    } on ApiException catch (e) {
-      _controller.text = text;
-      if (mounted) {
-        setState(() => _typing = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } finally {
-      _sending = false;
-    }
   }
+
+  void _onTyping(String _) => _socket?.emit('forum:typing');
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +164,7 @@ class _ForumScreenState extends State<ForumScreen> {
                     children: [
                       const CircleAvatar(radius: 4, backgroundColor: AppColors.success),
                       const SizedBox(width: 6),
-                      Text('${_messages.length} messages · 5 members online',
+                      Text('${_messages.length} messages · $_membersOnline online',
                           style: const TextStyle(
                               fontSize: 12, color: AppColors.textSecondary)),
                     ],
@@ -178,6 +203,8 @@ class _ForumScreenState extends State<ForumScreen> {
                   controller: _controller,
                   minLines: 1,
                   maxLines: 4,
+                  onChanged: _onTyping,
+                  onSubmitted: (_) => _send(),
                   decoration: const InputDecoration(
                     hintText: 'Type a message...',
                     contentPadding:
