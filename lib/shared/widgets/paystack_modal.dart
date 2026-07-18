@@ -180,7 +180,7 @@ class _PaystackModalState extends State<PaystackModal> {
                       style: const TextStyle(
                           fontSize: 12, color: AppColors.textSecondary)),
                 const SizedBox(height: 2),
-                const Text('brgprime.ng',
+                const Text('brgprime.com',
                     style: TextStyle(fontSize: 11, color: AppColors.textLight)),
               ],
             ),

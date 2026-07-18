@@ -178,8 +178,6 @@ class AppConstants {
   static const String appVersion = '1.0.0';
 
   // API Configuration
-  static const String apiBaseUrl = 'https://api.brgprime.ng';
-  static const String apiVersion = 'v1';
   static const Duration apiTimeout = Duration(seconds: 30);
 
   // Base URL of the BRG Prime REST backend (path-prefixed with /api).
