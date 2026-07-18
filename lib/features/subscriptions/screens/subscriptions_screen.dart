@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/subscription_provider.dart';
 import '../../../core/providers/property_provider.dart';
 import '../../../core/services/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/paystack_modal.dart';
+import 'paystack_checkout_screen.dart';
 
 class SubscriptionsScreen extends StatefulWidget {
   const SubscriptionsScreen({super.key});
@@ -367,15 +367,33 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       return;
     }
 
-    // Real Paystack: open the secure checkout, then verify on return.
+    // Real Paystack: checkout in an in-app WebView, then verify on return.
     if (sub.paystackEnabled) {
       try {
         final init = await sub.initializePaystack(p.id, billing: billing);
         final url = init['authorizationUrl'] as String;
         final reference = init['reference'] as String;
-        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
         if (!context.mounted) return;
-        await _verifyDialog(context, sub, reference, p.name);
+
+        final completed = await PaystackCheckoutScreen.show(
+          context,
+          authorizationUrl: url,
+          planName: p.name,
+        );
+        if (completed != true || !context.mounted) return;
+
+        // Paystack redirected back, but only the server can confirm the charge.
+        try {
+          await sub.verifyPaystack(reference);
+          messenger.showSnackBar(SnackBar(
+              content: Text('${p.name} activated — enjoy your new plan!')));
+        } on ApiException {
+          // Verification can lag the redirect (or fail outright) — fall back to
+          // the manual retry rather than leaving a paid user on the old plan.
+          if (context.mounted) {
+            await _verifyDialog(context, sub, reference, p.name);
+          }
+        }
       } on ApiException catch (e) {
         messenger.showSnackBar(SnackBar(content: Text(e.message)));
       }
@@ -411,9 +429,9 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
         bool verifying = false;
         return StatefulBuilder(
           builder: (ctx, setLocal) => AlertDialog(
-            title: const Text('Complete payment'),
+            title: const Text('Confirming payment'),
             content: Text(
-                'Finish the payment in your browser, then tap Verify to activate your $planName.'),
+                'We could not confirm your payment yet. If you completed it, tap Verify to activate your $planName.'),
             actions: [
               TextButton(
                 onPressed: verifying ? null : () => Navigator.pop(ctx),

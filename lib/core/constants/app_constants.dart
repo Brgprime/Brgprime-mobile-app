@@ -188,6 +188,11 @@ class AppConstants {
   // emulator) or 'http://localhost:4000/api' (iOS simulator).
   static const String apiUrl = 'https://brg-prime-api.onrender.com/api';
 
+  // Where Paystack sends the browser after checkout. Must match the backend's
+  // PAYSTACK_CALLBACK_URL — the in-app WebView watches for this URL to know
+  // checkout finished, then reads `?reference=` off it and verifies.
+  static const String paystackCallbackUrl = 'https://brgprime.com/subscriptions';
+
   // Storage Keys
   static const String tokenKey = 'auth_token';
   static const String userKey = 'user_data';
