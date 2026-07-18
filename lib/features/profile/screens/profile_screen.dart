@@ -101,7 +101,7 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    onPressed: () => context.go('/profile/edit'),
+                    onPressed: () => context.push('/profile/edit'),
                     icon: const Icon(Icons.edit_outlined,
                         color: AppColors.primary),
                   ),
@@ -115,7 +115,7 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                   _stat('$myCount', 'My Listings',
                       () => context.go('/my-listings')),
-                  _stat('$saved', 'Saved', () => context.go('/profile/saved')),
+                  _stat('$saved', 'Saved', () => context.push('/profile/saved')),
                   _stat(DateFormat('MMM\nyyyy').format(user.joinDate),
                       'Member Since', null),
                 ],
@@ -126,7 +126,7 @@ class ProfileScreen extends StatelessWidget {
         const SizedBox(height: 16),
         // Plan card
         GestureDetector(
-          onTap: () => context.go('/subscriptions'),
+          onTap: () => context.push('/subscriptions'),
           child: _card(
             child: Row(
               children: [
@@ -166,14 +166,14 @@ class ProfileScreen extends StatelessWidget {
         const SizedBox(height: 16),
         _sectionCard('ACCOUNT', [
           _tile(Icons.person_outline, 'Edit Profile',
-              () => context.go('/profile/edit')),
+              () => context.push('/profile/edit')),
           _tile(Icons.shield_outlined, 'Privacy & Security',
-              () => context.go('/profile/privacy')),
+              () => context.push('/profile/privacy')),
         ]),
         const SizedBox(height: 16),
         _sectionCard('SUBSCRIPTION', [
           _tile(Icons.bolt_outlined, 'My Plan',
-              () => context.go('/subscriptions'),
+              () => context.push('/subscriptions'),
               trailing: sub.plan.name),
         ]),
         const SizedBox(height: 16),
@@ -183,17 +183,17 @@ class ProfileScreen extends StatelessWidget {
           _tile(Icons.chat_outlined, 'Contact Us (WhatsApp)',
               () => SupportUtils.launchWhatsApp(context)),
           _tile(Icons.description_outlined, 'Terms & Conditions',
-              () => context.go('/generic/Terms%20%26%20Conditions')),
+              () => context.push('/generic/Terms%20%26%20Conditions')),
           _tile(Icons.privacy_tip_outlined, 'Privacy Policy',
-              () => context.go('/generic/Privacy%20Policy')),
+              () => context.push('/generic/Privacy%20Policy')),
           _tile(Icons.info_outline, 'About BRG Prime',
-              () => context.go('/generic/About%20BRG%20Prime')),
+              () => context.push('/generic/About%20BRG%20Prime')),
         ]),
         // Admin entry — only visible to admin-role users
         if (user.isAdmin) ...[
           const SizedBox(height: 16),
           GestureDetector(
-            onTap: () => context.go('/admin'),
+            onTap: () => context.push('/admin'),
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(

@@ -159,7 +159,7 @@ class _MainDashboardState extends State<MainDashboard> {
           bottom: 16,
           child: FloatingActionButton.extended(
             heroTag: 'dash-fab',
-            onPressed: () => context.go('/add-listing'),
+            onPressed: () => context.push('/add-listing'),
             backgroundColor: AppColors.primary,
             icon: const Icon(Icons.add, color: Colors.white),
             label: const Text('Post a Listing',

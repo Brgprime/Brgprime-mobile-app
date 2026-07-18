@@ -30,20 +30,26 @@ class UserDetailSheet extends StatelessWidget {
     final avatar = (_f('profileImageUrl') ?? _f('avatarUrl') ?? '').toString();
 
     Widget row(String label, String value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(children: [
-            Text(label,
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-            const Spacer(),
-            Flexible(
-              child: Text(value,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                      color: AppColors.secondary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13)),
-            ),
-          ]),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 130,
+                child: Text(label,
+                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(value,
+                    style: const TextStyle(
+                        color: AppColors.secondary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        height: 1.35)),
+              ),
+            ],
+          ),
         );
     Widget pill(String t, Color c) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -81,13 +87,26 @@ class UserDetailSheet extends StatelessWidget {
         child: ListView(
           controller: controller,
           children: [
-            Center(
-              child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                      color: AppColors.border, borderRadius: BorderRadius.circular(2))),
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                        color: AppColors.border, borderRadius: BorderRadius.circular(2))),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: Icon(Icons.close, size: 22, color: AppColors.textSecondary),
+                    ),
+                  ),
+                ),
+              ],
             ),
             Row(children: [
               CircleAvatar(

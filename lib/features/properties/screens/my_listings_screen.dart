@@ -46,7 +46,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
               ),
             ),
             ElevatedButton.icon(
-              onPressed: () => context.go('/add-listing'),
+              onPressed: () => context.push('/add-listing'),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(0, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -111,7 +111,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
         const SizedBox(height: 20),
         ElevatedButton(
-          onPressed: () => context.go('/add-listing'),
+          onPressed: () => context.push('/add-listing'),
           style: ElevatedButton.styleFrom(minimumSize: const Size(0, 48)),
           child: const Padding(
             padding: EdgeInsets.symmetric(horizontal: 8),

@@ -90,10 +90,17 @@ class _MainScaffoldState extends State<MainScaffold> {
                 child: Row(
                   children: [
                     const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.menu, color: AppColors.secondary),
-                      onPressed: () => Scaffold.of(ctx).openDrawer(),
-                    ),
+                    // Back arrow when we can pop (a drill-in page); menu otherwise.
+                    Builder(builder: (ctx2) {
+                      final canPop = GoRouter.of(ctx2).canPop();
+                      return IconButton(
+                        icon: Icon(canPop ? Icons.arrow_back : Icons.menu,
+                            color: AppColors.secondary),
+                        onPressed: () => canPop
+                            ? ctx2.pop()
+                            : Scaffold.of(ctx).openDrawer(),
+                      );
+                    }),
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -118,7 +125,7 @@ class _MainScaffoldState extends State<MainScaffold> {
                         IconButton(
                           icon: const Icon(Icons.notifications_outlined,
                               color: AppColors.secondary),
-                          onPressed: () => context.go('/notifications'),
+                          onPressed: () => context.push('/notifications'),
                         ),
                         if (unread > 0)
                           const Positioned(

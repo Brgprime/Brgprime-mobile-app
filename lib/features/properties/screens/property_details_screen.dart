@@ -260,7 +260,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton(
-                    onPressed: () => context.go('/book-viewing?id=${p.id}'),
+                    onPressed: () => context.push('/book-viewing?id=${p.id}'),
                     style: ElevatedButton.styleFrom(
                         minimumSize: const Size(0, 50),
                         padding: const EdgeInsets.symmetric(horizontal: 24)),

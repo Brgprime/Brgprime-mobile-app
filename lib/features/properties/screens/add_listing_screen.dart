@@ -176,7 +176,7 @@ class _AddListingScreenState extends State<AddListingScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
-              context.go('/subscriptions');
+              context.push('/subscriptions');
             },
             style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
             child: const Text('View Plans'),
