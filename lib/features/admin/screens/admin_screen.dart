@@ -28,6 +28,8 @@ class _AdminScreenState extends State<AdminScreen> {
   List<Map<String, dynamic>> _listings = [];
   Map<String, dynamic>? _overview;
   Map<String, dynamic>? _revenue;
+  Map<String, dynamic>? _analytics;
+  Map<String, dynamic>? _reports;
   bool _loadingUsers = true;
   bool _loadingListings = true;
 
@@ -38,6 +40,22 @@ class _AdminScreenState extends State<AdminScreen> {
     _loadListings();
     _loadOverview();
     _loadRevenue();
+    _loadAnalytics();
+    _loadReports();
+  }
+
+  Future<void> _loadAnalytics() async {
+    try {
+      final res = await _api.get('/admin/analytics');
+      setState(() => _analytics = res.data as Map<String, dynamic>);
+    } on ApiException {/* keep placeholders */}
+  }
+
+  Future<void> _loadReports() async {
+    try {
+      final res = await _api.get('/admin/reports');
+      setState(() => _reports = res.data as Map<String, dynamic>);
+    } on ApiException {/* keep placeholders */}
   }
 
   Future<void> _loadOverview() async {
@@ -621,9 +639,9 @@ class _AdminScreenState extends State<AdminScreen> {
       ]),
       const SizedBox(height: 12),
       Row(children: [
-        _statCard(Icons.workspace_premium, AppColors.secondary, _fmtMoney(cardVal(2)), 'Subscriptions', '', AppColors.secondary),
+        _statCard(Icons.calendar_month, AppColors.secondary, _fmtMoney(cardVal(2)), 'This Year', '', AppColors.secondary),
         const SizedBox(width: 12),
-        _statCard(Icons.rocket_launch, AppColors.warning, _fmtMoney(cardVal(3)), 'Premium & Boosts', '', AppColors.warning),
+        _statCard(Icons.hourglass_bottom, AppColors.warning, _fmtMoney(cardVal(3)), 'Pending', '', AppColors.warning),
       ]),
       const SizedBox(height: 16),
       _cardBox(
@@ -679,31 +697,48 @@ class _AdminScreenState extends State<AdminScreen> {
 
   // ── Analytics ────────────────────────────────────────────
   List<Widget> _analyticsTab() {
+    final summary = (_analytics?['summary'] as List?) ?? [];
+    String sval(int i) {
+      if (i >= summary.length) return '—';
+      final v = summary[i]['value'];
+      return v is num ? _money.format(v) : v.toString();
+    }
+    final leadLabel = (_analytics?['leadSourcesLabel'] as String?) ?? 'Listings by Type';
+    final leads = (_analytics?['leadSources'] as List?) ?? [];
+    const leadColors = {
+      'primary': AppColors.primary, 'success': AppColors.success,
+      'warning': AppColors.warning, 'secondary': AppColors.secondaryVariant,
+    };
     return [
       Row(children: [
-        _statCard(Icons.apartment, AppColors.success, '12,401', 'Active Listings', '+8%', AppColors.success),
+        _statCard(Icons.apartment, AppColors.success, sval(0), 'Active Listings', '', AppColors.success),
         const SizedBox(width: 12),
-        _statCard(Icons.visibility_outlined, AppColors.primary, '184.2k', 'Total Views', '+22%', AppColors.primary),
+        _statCard(Icons.visibility_outlined, AppColors.primary, sval(1), 'Total Views', '', AppColors.primary),
       ]),
       const SizedBox(height: 12),
       Row(children: [
-        _statCard(Icons.chat_bubble_outline, AppColors.warning, '3,920', 'Inquiries', '+15%', AppColors.warning),
+        _statCard(Icons.chat_bubble_outline, AppColors.warning, sval(2), 'Inquiries', '', AppColors.warning),
         const SizedBox(width: 12),
-        _statCard(Icons.percent, AppColors.error, '3.4%', 'Conversion Rate', '-2%', AppColors.error),
+        _statCard(Icons.percent, AppColors.error, sval(3), 'Conversion Rate', '', AppColors.error),
       ]),
       const SizedBox(height: 16),
       _cardBox(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Lead Sources',
-                style: TextStyle(
+            Text(leadLabel,
+                style: const TextStyle(
                     fontWeight: FontWeight.w800, color: AppColors.secondary)),
             const SizedBox(height: 14),
-            _leadBar('Direct Search', 45, AppColors.primary),
-            _leadBar('Recommendations', 28, AppColors.success),
-            _leadBar('Forum', 15, AppColors.warning),
-            _leadBar('Social Media', 12, AppColors.secondaryVariant),
+            if (leads.isEmpty)
+              const Text('No data yet.',
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: 13))
+            else
+              ...leads.map((s) => _leadBar(
+                    s['label']?.toString() ?? '',
+                    (s['value'] as num?)?.toInt() ?? 0,
+                    leadColors[s['color']] ?? AppColors.primary,
+                  )),
           ],
         ),
       ),
@@ -712,17 +747,27 @@ class _AdminScreenState extends State<AdminScreen> {
 
   // ── Reports ──────────────────────────────────────────────
   List<Widget> _reportsTab() {
+    final health = (_reports?['systemHealth'] as List?) ?? [];
+    final flagged = (_reports?['flaggedContent'] as List?) ?? [];
+    final logs = (_reports?['logs'] as List?) ?? [];
+    String hval(int i) => i < health.length ? (health[i]['value']?.toString() ?? '—') : '—';
+    String hlabel(int i, String fallback) => i < health.length ? (health[i]['label']?.toString() ?? fallback) : fallback;
+    Color logColor(String lvl) => switch (lvl) {
+          'ERROR' => AppColors.error,
+          'WARN' => AppColors.warning,
+          _ => AppColors.primary,
+        };
     return [
       Row(children: [
-        _statCard(Icons.dns_outlined, AppColors.success, '99.9%', 'Uptime', '', AppColors.success),
+        _statCard(Icons.dns_outlined, AppColors.success, hval(0), hlabel(0, 'Uptime'), '', AppColors.success),
         const SizedBox(width: 12),
-        _statCard(Icons.wifi, AppColors.primary, '42ms', 'API Latency', '', AppColors.primary),
+        _statCard(Icons.wifi, AppColors.primary, hval(1), hlabel(1, 'Latency'), '', AppColors.primary),
       ]),
       const SizedBox(height: 12),
       Row(children: [
-        _statCard(Icons.storage, AppColors.warning, '1.2 GB', 'DB Size', '', AppColors.warning),
+        _statCard(Icons.storage, AppColors.warning, hval(2), hlabel(2, 'Records'), '', AppColors.warning),
         const SizedBox(width: 12),
-        _statCard(Icons.schedule, AppColors.secondary, '180ms', 'Avg Response', '', AppColors.textSecondary),
+        _statCard(Icons.memory, AppColors.secondary, hval(3), hlabel(3, 'Memory'), '', AppColors.textSecondary),
       ]),
       const SizedBox(height: 16),
       _cardBox(
@@ -732,16 +777,17 @@ class _AdminScreenState extends State<AdminScreen> {
             const Text('Flagged Content',
                 style: TextStyle(
                     fontWeight: FontWeight.w800, color: AppColors.secondary)),
-            const Text('Reported listings and users requiring review',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
             const SizedBox(height: 12),
-            _flagged('Suspicious Listing — Duplicate Address', 'High',
-                AppColors.error,
-                'Listing ID #4 shares the same address as 3 other listings. Possible duplicate or scam.'),
-            const Divider(height: 24),
-            _flagged('User Reported for Spam Messages', 'Medium',
-                AppColors.warning,
-                'User "Chioma Obi" has been reported 3 times for sending unsolicited DMs.'),
+            if (flagged.isEmpty)
+              const Text('No content has been flagged.',
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary))
+            else
+              ...flagged.map((f) => _flagged(
+                    f['title']?.toString() ?? '',
+                    f['severity']?.toString() ?? '',
+                    (f['severity'] == 'high') ? AppColors.error : AppColors.warning,
+                    f['reason']?.toString() ?? '',
+                  )),
           ],
         ),
       ),
@@ -750,16 +796,19 @@ class _AdminScreenState extends State<AdminScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Platform Logs',
+            const Text('Recent Activity',
                 style: TextStyle(
                     fontWeight: FontWeight.w800, color: AppColors.secondary)),
             const SizedBox(height: 12),
-            _log('INFO', AppColors.primary, 'User auth token refreshed — user_id: u1'),
-            _log('WARN', AppColors.warning, 'Rate limit hit on POST /listings — IP: 41.xxx'),
-            _log('INFO', AppColors.primary, 'Payment webhook received — ref: BRG20260305'),
-            _log('ERROR', AppColors.error, 'Image upload failed — file too large (>5MB)'),
-            _log('INFO', AppColors.primary, 'New listing submitted — listing_id: 13'),
-            _log('INFO', AppColors.primary, 'Daily analytics snapshot generated'),
+            if (logs.isEmpty)
+              const Text('No recent activity.',
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary))
+            else
+              ...logs.map((l) => _log(
+                    l['level']?.toString() ?? 'INFO',
+                    logColor(l['level']?.toString() ?? 'INFO'),
+                    l['message']?.toString() ?? '',
+                  )),
           ],
         ),
       ),

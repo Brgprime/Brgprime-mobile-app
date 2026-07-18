@@ -26,15 +26,22 @@ class PaymentMethodsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 200,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                _buildCard('Visa', '**** **** **** 4567', '09/26', [const Color(0xFF1A237E), const Color(0xFF3949AB)]),
-                const SizedBox(width: 16),
-                _buildCard('Mastercard', '**** **** **** 8890', '12/25', [const Color(0xFFE65100), const Color(0xFFFB8C00)]),
-              ],
+            height: 160,
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.credit_card_off_outlined,
+                      size: 44, color: AppColors.textLight),
+                  const SizedBox(height: 10),
+                  const Text('No saved cards',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                  const SizedBox(height: 4),
+                  const Text('Your payment methods will appear here.',
+                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 32),
@@ -70,64 +77,6 @@ class PaymentMethodsScreen extends StatelessWidget {
                 elevation: 0,
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCard(String type, String number, String expiry, List<Color> colors) {
-    return Container(
-      width: 300,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: colors[0].withValues(alpha: 0.3),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          )
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(type, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
-              const Icon(Icons.credit_card, color: Colors.white, size: 28),
-            ],
-          ),
-          const Spacer(),
-          Text(number, style: const TextStyle(color: Colors.white, fontSize: 22, letterSpacing: 2, fontWeight: FontWeight.w500)),
-          const Spacer(),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('CARD HOLDER', style: TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: 1)),
-                  const SizedBox(height: 4),
-                  const Text('JOHN DOE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                ],
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('EXPIRES', style: TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: 1)),
-                  const SizedBox(height: 4),
-                  Text(expiry, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                ],
-              ),
-            ],
           ),
         ],
       ),

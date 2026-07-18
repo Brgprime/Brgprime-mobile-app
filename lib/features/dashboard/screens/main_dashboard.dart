@@ -5,12 +5,43 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../../core/providers/user_provider.dart';
 import '../../../core/providers/property_provider.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/data/nigerian_locations.dart';
+import '../../../core/services/api_client.dart';
 import '../../../shared/widgets/property_card.dart';
 
 /// Home screen — ports `MainDashboard.vue`.
-class MainDashboard extends StatelessWidget {
+class MainDashboard extends StatefulWidget {
   const MainDashboard({super.key});
+
+  @override
+  State<MainDashboard> createState() => _MainDashboardState();
+}
+
+class _MainDashboardState extends State<MainDashboard> {
+  final _api = ApiClient.instance;
+  List<Map<String, dynamic>> _stats = [];
+  List<Map<String, dynamic>> _popular = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMeta();
+  }
+
+  Future<void> _loadMeta() async {
+    try {
+      final res = await _api.get('/meta/dashboard-stats');
+      final d = res.data as Map<String, dynamic>;
+      setState(() {
+        _stats = (d['stats'] as List).cast<Map<String, dynamic>>();
+        _popular = (d['popularLocations'] as List).cast<Map<String, dynamic>>();
+      });
+    } on ApiException {/* keep placeholders */}
+  }
+
+  Widget _statAt(int i) {
+    if (i >= _stats.length) return _stat('—', '');
+    return _stat('${_stats[i]['value']}', '${_stats[i]['label']}');
+  }
 
   String _greeting() {
     final h = DateTime.now().hour;
@@ -79,17 +110,17 @@ class MainDashboard extends StatelessWidget {
             // Stats grid
             Row(
               children: [
-                Expanded(child: _stat('12,400+', 'Active Listings')),
+                Expanded(child: _statAt(0)),
                 const SizedBox(width: 12),
-                Expanded(child: _stat('5,200+', 'Happy Users')),
+                Expanded(child: _statAt(1)),
               ],
             ),
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(child: _stat('850+', 'Agents & Sellers')),
+                Expanded(child: _statAt(2)),
                 const SizedBox(width: 12),
-                Expanded(child: _stat('36', 'Locations')),
+                Expanded(child: _statAt(3)),
               ],
             ),
             const SizedBox(height: 24),
@@ -115,12 +146,9 @@ class MainDashboard extends StatelessWidget {
               height: 130,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: NigerianLocationsData.popularLocations.length,
+                itemCount: _popular.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (context, i) {
-                  final loc = NigerianLocationsData.popularLocations[i];
-                  return _locationCard(context, loc);
-                },
+                itemBuilder: (context, i) => _locationCard(context, _popular[i]),
               ),
             ),
           ],
@@ -168,6 +196,24 @@ class MainDashboard extends StatelessWidget {
     );
   }
 
+  Widget _locImage(String? img) {
+    final path = img ?? '';
+    if (path.startsWith('http')) {
+      return CachedNetworkImage(
+        imageUrl: path,
+        fit: BoxFit.cover,
+        placeholder: (c, _) => Container(color: AppColors.secondary),
+        errorWidget: (c, _, _) => Container(color: AppColors.secondary),
+      );
+    }
+    if (path.startsWith('/properties/')) {
+      return Image.asset('assets/images$path',
+          fit: BoxFit.cover,
+          errorBuilder: (c, _, _) => Container(color: AppColors.secondary));
+    }
+    return Container(color: AppColors.secondary);
+  }
+
   Widget _locationCard(BuildContext context, Map<String, dynamic> loc) {
     return GestureDetector(
       onTap: () => context.go('/properties'),
@@ -178,12 +224,7 @@ class MainDashboard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              CachedNetworkImage(
-                imageUrl: NigerianLocationsData.locationImage(loc['seed']),
-                fit: BoxFit.cover,
-                placeholder: (c, _) => Container(color: AppColors.secondary),
-                errorWidget: (c, _, _) => Container(color: AppColors.secondary),
-              ),
+              _locImage(loc['image']?.toString()),
               DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
