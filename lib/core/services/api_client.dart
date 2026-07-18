@@ -33,11 +33,13 @@ class ApiClient {
   static final ApiClient instance = ApiClient._();
 
   String? _token;
+  String? _refreshToken;
   String? get token => _token;
 
   Future<void> loadToken() async {
     final prefs = await SharedPreferences.getInstance();
     _token = prefs.getString('user_token');
+    _refreshToken = prefs.getString('user_refresh');
   }
 
   Future<void> setToken(String? value) async {
@@ -47,6 +49,16 @@ class ApiClient {
       await prefs.setString('user_token', value);
     } else {
       await prefs.remove('user_token');
+    }
+  }
+
+  Future<void> setRefreshToken(String? value) async {
+    _refreshToken = value;
+    final prefs = await SharedPreferences.getInstance();
+    if (value != null && value.isNotEmpty) {
+      await prefs.setString('user_refresh', value);
+    } else {
+      await prefs.remove('user_refresh');
     }
   }
 
@@ -76,12 +88,63 @@ class ApiClient {
   Future<ApiResponse> delete(String path) =>
       _send(() => http.delete(_uri(path), headers: _headers()));
 
-  Future<ApiResponse> _send(Future<http.Response> Function() run) async {
-    http.Response res;
+  static const _retryDelays = [
+    Duration(milliseconds: 1500),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+  ];
+  static const _transient = [502, 503, 504];
+
+  // Exchange the refresh token for a fresh session. Returns true on success.
+  Future<bool> _tryRefresh() async {
+    final rt = _refreshToken;
+    if (rt == null) return false;
     try {
-      res = await run().timeout(AppConstants.apiTimeout);
+      final res = await http
+          .post(_uri('/auth/refresh'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({'refreshToken': rt}))
+          .timeout(AppConstants.apiTimeout);
+      if (res.statusCode >= 400) return false;
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      final data = body['data'] as Map<String, dynamic>?;
+      if (data?['token'] != null) {
+        await setToken(data!['token'] as String);
+        await setRefreshToken(data['refreshToken'] as String?);
+        return true;
+      }
+      return false;
     } catch (_) {
-      throw ApiException('Cannot reach the server. Check your connection.', 0);
+      return false;
+    }
+  }
+
+  Future<ApiResponse> _send(Future<http.Response> Function() run,
+      {bool allowRefresh = true}) async {
+    http.Response res;
+    for (var attempt = 0;; attempt++) {
+      try {
+        res = await run().timeout(AppConstants.apiTimeout);
+      } catch (_) {
+        // Network error / timeout — the backend may be waking from sleep.
+        if (attempt < _retryDelays.length) {
+          await Future.delayed(_retryDelays[attempt]);
+          continue;
+        }
+        throw ApiException('Cannot reach the server. Please try again.', 0);
+      }
+      if (_transient.contains(res.statusCode) && attempt < _retryDelays.length) {
+        await Future.delayed(_retryDelays[attempt]);
+        continue;
+      }
+      break;
+    }
+
+    // Expired access token → refresh once, then replay (run() re-reads the token).
+    if (res.statusCode == 401 && allowRefresh && _refreshToken != null) {
+      if (await _tryRefresh()) return _send(run, allowRefresh: false);
+      await setToken(null);
+      await setRefreshToken(null);
     }
     return _parse(res);
   }
@@ -91,7 +154,6 @@ class ApiClient {
         res.body.isNotEmpty ? jsonDecode(res.body) as Map<String, dynamic> : {};
 
     if (res.statusCode >= 400 || body['success'] == false) {
-      if (res.statusCode == 401) await setToken(null);
       final err = body['error'] as Map<String, dynamic>?;
       throw ApiException(
         err?['message'] as String? ?? 'Request failed (${res.statusCode}).',

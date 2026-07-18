@@ -146,6 +146,7 @@ class UserProvider extends ChangeNotifier {
     _token = null;
     _subscription = null;
     await _api.setToken(null);
+    await _api.setRefreshToken(null);
     AppRouter.isAuthenticated = false;
     AppRouter.isAdmin = false;
     final prefs = await SharedPreferences.getInstance();
@@ -163,6 +164,7 @@ class UserProvider extends ChangeNotifier {
     final map = data as Map;
     _token = map['token'] as String?;
     await _api.setToken(_token);
+    await _api.setRefreshToken(map['refreshToken'] as String?);
     AppRouter.isAuthenticated = _token != null;
     _apply(map['user'] as Map<String, dynamic>);
     await _persist();
