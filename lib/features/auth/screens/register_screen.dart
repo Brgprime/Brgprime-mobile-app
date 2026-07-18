@@ -186,9 +186,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         const SizedBox(height: 22),
         Row(
           children: [
-            Expanded(child: _labeledField('First Name', _first, hint: 'Tunde')),
+            Expanded(child: _labeledField('First Name', _first, hint: 'John')),
             const SizedBox(width: 12),
-            Expanded(child: _labeledField('Last Name', _last, hint: 'Adeyemi')),
+            Expanded(child: _labeledField('Last Name', _last, hint: 'Doe')),
           ],
         ),
         const SizedBox(height: 14),
