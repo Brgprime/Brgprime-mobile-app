@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../../core/providers/user_provider.dart';
 import '../../core/providers/notifications_provider.dart';
 import '../../core/providers/property_provider.dart';
@@ -9,6 +8,7 @@ import '../../core/providers/favorites_provider.dart';
 import '../../core/providers/subscription_provider.dart';
 import '../../core/theme/app_colors.dart';
 import 'app_drawer.dart';
+import 'user_avatar.dart';
 
 /// Authenticated app shell: navy off-canvas drawer + sticky white top bar.
 /// Ports `AppLayout.vue` + `TopNav.vue`. Loads shared data once on entry.
@@ -138,11 +138,10 @@ class _MainScaffoldState extends State<MainScaffold> {
                     ),
                     GestureDetector(
                       onTap: () => context.go('/profile'),
-                      child: CircleAvatar(
+                      child: UserAvatar(
+                        url: user.profileImageUrl,
+                        name: user.name,
                         radius: 18,
-                        backgroundColor: AppColors.borderLight,
-                        backgroundImage:
-                            CachedNetworkImageProvider(user.profileImageUrl),
                       ),
                     ),
                     const SizedBox(width: 16),

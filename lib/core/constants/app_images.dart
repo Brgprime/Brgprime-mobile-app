@@ -93,13 +93,8 @@ class AppImages {
   static const String propertyPlaceholder =
       'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800&q=80';
 
-  /// User avatar placeholder
-  static const String avatarPlaceholder =
-      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&q=80';
-
-  /// Agent profile placeholder
-  static const String agentPlaceholder =
-      'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=400&q=80';
+  // People are never shown as stock photos — use `UserAvatar`, which falls back
+  // to a generated initials avatar until the user uploads their own picture.
 
   /// Property interior placeholder
   static const String interiorPlaceholder =
@@ -166,10 +161,5 @@ class AppImages {
   /// Generate property image placeholder with index
   static String propertyImage(int index) {
     return 'https://picsum.photos/800/600?random=$index';
-  }
-
-  /// Generate avatar placeholder with seed
-  static String avatar(String seed) {
-    return 'https://api.dicebear.com/7.x/avataaars/png?seed=$seed';
   }
 }

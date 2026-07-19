@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../shared/widgets/user_avatar.dart';
 
 /// Rich admin user-detail bottom sheet (mirrors the web admin modal).
 class UserDetailSheet extends StatelessWidget {
@@ -109,16 +110,7 @@ class UserDetailSheet extends StatelessWidget {
               ],
             ),
             Row(children: [
-              CircleAvatar(
-                radius: 30,
-                backgroundColor: AppColors.borderLight,
-                backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                child: avatar.isEmpty
-                    ? Text(name.isNotEmpty ? name[0] : '?',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800, color: AppColors.secondary))
-                    : null,
-              ),
+              UserAvatar(url: avatar, name: name, radius: 30),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

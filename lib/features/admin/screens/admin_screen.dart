@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/providers/notifications_provider.dart';
+import '../../../shared/widgets/user_avatar.dart';
 import '../../../core/services/api_client.dart';
 import '../widgets/user_detail_sheet.dart';
 
@@ -467,13 +468,10 @@ class _AdminScreenState extends State<AdminScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
                   children: [
-                    CircleAvatar(
+                    UserAvatar(
+                      url: (u['profileImageUrl'] ?? u['avatarUrl'] ?? '').toString(),
+                      name: name,
                       radius: 18,
-                      backgroundColor: AppColors.borderLight,
-                      child: Text(name.isNotEmpty ? name[0] : '?',
-                          style: const TextStyle(
-                              color: AppColors.secondary,
-                              fontWeight: FontWeight.w700)),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

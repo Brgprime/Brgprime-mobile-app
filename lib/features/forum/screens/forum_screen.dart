@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/services/api_client.dart';
 import '../../../core/providers/user_provider.dart';
+import '../../../shared/widgets/user_avatar.dart';
 
 class ForumScreen extends StatefulWidget {
   const ForumScreen({super.key});
@@ -271,12 +271,10 @@ class _ForumScreenState extends State<ForumScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
+          UserAvatar(
+            url: m['avatar'] as String,
+            name: m['sender'] as String,
             radius: 16,
-            backgroundColor: AppColors.borderLight,
-            backgroundImage: (m['avatar'] as String).isNotEmpty
-                ? CachedNetworkImageProvider(m['avatar'])
-                : null,
           ),
           const SizedBox(width: 8),
           Flexible(

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/models/property.dart';
 import '../../../core/providers/property_provider.dart';
+import '../../../shared/widgets/user_avatar.dart';
 import '../../../core/providers/favorites_provider.dart';
 import '../../../core/utils/price_format.dart';
 
@@ -369,13 +370,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: AppColors.borderLight,
-                backgroundImage: p.agentAvatar.isNotEmpty
-                    ? CachedNetworkImageProvider(p.agentAvatar)
-                    : null,
-              ),
+              UserAvatar(url: p.agentAvatar, name: p.agentName, radius: 24),
               const SizedBox(width: 12),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

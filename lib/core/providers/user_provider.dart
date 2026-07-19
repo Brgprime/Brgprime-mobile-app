@@ -16,7 +16,7 @@ class UserProvider extends ChangeNotifier {
   String _email = '';
   String _phone = '';
   String _bio = '';
-  String _profileImageUrl = 'https://i.pravatar.cc/150?u=brgprime';
+  String _profileImageUrl = '';
   String _role = 'user';
   String? _token;
   DateTime? _joinDate;

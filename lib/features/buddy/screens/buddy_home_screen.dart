@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/constants/app_images.dart';
+import '../../../shared/widgets/user_avatar.dart';
 
 class BuddyHomeScreen extends StatefulWidget {
   const BuddyHomeScreen({super.key});
@@ -164,7 +163,8 @@ class _BuddyHomeScreenState extends State<BuddyHomeScreen> {
                         occupation: _mockBuddies[index % _mockBuddies.length]['occupation']!,
                         location: _mockBuddies[index % _mockBuddies.length]['location']!,
                         budget: _mockBuddies[index % _mockBuddies.length]['budget']!,
-                        imageUrl: AppImages.avatar('buddy_$index'),
+                        // Mock buddies have no uploaded picture yet.
+                        imageUrl: '',
                         isVerified: index % 3 == 0,
                         compatibility: 85 - (index * 5) % 30,
                         onTap: () {},
@@ -284,28 +284,7 @@ class _BuddyCard extends StatelessWidget {
             // Avatar
             Stack(
               children: [
-                CircleAvatar(
-                  radius: 32,
-                  backgroundColor: AppColors.background,
-                  child: ClipOval(
-                    child: CachedNetworkImage(
-                      imageUrl: imageUrl,
-                      width: 64,
-                      height: 64,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => const Icon(
-                        Icons.person,
-                        size: 32,
-                        color: AppColors.textSecondary,
-                      ),
-                      errorWidget: (context, url, error) => const Icon(
-                        Icons.person,
-                        size: 32,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
+                UserAvatar(url: imageUrl, name: name, radius: 32),
                 if (isVerified)
                   Positioned(
                     right: 0,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/providers/user_provider.dart';
@@ -9,6 +8,7 @@ import '../../../core/providers/property_provider.dart';
 import '../../../core/providers/favorites_provider.dart';
 import '../../../core/providers/subscription_provider.dart';
 import '../../../core/utils/support_utils.dart';
+import '../../../shared/widgets/user_avatar.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -33,16 +33,11 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                   Stack(
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: CachedNetworkImage(
-                          imageUrl: user.profileImageUrl,
-                          width: 64,
-                          height: 64,
-                          fit: BoxFit.cover,
-                          errorWidget: (c, _, _) =>
-                              Container(width: 64, height: 64, color: AppColors.borderLight),
-                        ),
+                      UserAvatar(
+                        url: user.profileImageUrl,
+                        name: user.name,
+                        radius: 32,
+                        borderRadius: 14,
                       ),
                       Positioned(
                         bottom: 0,

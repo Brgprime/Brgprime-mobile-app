@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/providers/user_provider.dart';
 import '../../core/providers/favorites_provider.dart';
@@ -9,6 +8,7 @@ import '../../core/providers/property_provider.dart';
 import '../../core/providers/subscription_provider.dart';
 import '../../core/providers/notifications_provider.dart';
 import 'brand_logo.dart';
+import 'user_avatar.dart';
 
 /// Navy off-canvas navigation drawer — ports `NavSidebar.vue`.
 class AppDrawer extends StatelessWidget {
@@ -175,11 +175,11 @@ class AppDrawer extends StatelessWidget {
                       onTap: () => go('/profile'),
                       child: Row(
                         children: [
-                          CircleAvatar(
+                          UserAvatar(
+                            url: user.profileImageUrl,
+                            name: user.name,
                             radius: 20,
-                            backgroundColor: Colors.white.withValues(alpha: 0.1),
-                            backgroundImage:
-                                CachedNetworkImageProvider(user.profileImageUrl),
+                            borderColor: Colors.white.withValues(alpha: 0.2),
                           ),
                           const SizedBox(width: 12),
                           Expanded(

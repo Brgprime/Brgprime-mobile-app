@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/constants/app_images.dart';
+import '../../../shared/widgets/user_avatar.dart';
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
@@ -54,7 +53,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   text: message['text']!,
                   time: message['time']!,
                   isMe: isMe,
-                  avatar: AppImages.avatar('chat_${index % 5}'),
+                  // Mock chat participants have no uploaded picture yet.
+                  avatar: '',
                 );
               },
             ),
@@ -139,10 +139,7 @@ class _MessageBubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!isMe) ...[
-            CircleAvatar(
-              radius: 16,
-              backgroundImage: CachedNetworkImageProvider(avatar),
-            ),
+            UserAvatar(url: avatar, name: sender, radius: 16),
             const SizedBox(width: 8),
           ],
           Flexible(

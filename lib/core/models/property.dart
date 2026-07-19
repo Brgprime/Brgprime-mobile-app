@@ -52,7 +52,7 @@ class Property {
     this.rating = 0.0,
     this.reviewsCount = 0,
     this.agentName = 'You',
-    this.agentAvatar = 'https://i.pravatar.cc/150?u=agent',
+    this.agentAvatar = '',
     required this.createdAt,
     this.status = 'Active',
   });
@@ -176,7 +176,7 @@ class Property {
       rating: (json['rating'] ?? 0.0).toDouble(),
       reviewsCount: json['reviewsCount'] ?? json['reviewCount'] ?? 0,
       agentName: json['agentName'] ?? 'You',
-      agentAvatar: json['agentAvatar'] ?? 'https://i.pravatar.cc/150?u=agent',
+      agentAvatar: json['agentAvatar'] ?? '',
       createdAt: DateTime.parse(json['createdAt']),
       status: json['status'] ?? 'Active',
     );

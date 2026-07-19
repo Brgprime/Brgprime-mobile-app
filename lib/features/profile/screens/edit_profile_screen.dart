@@ -2,10 +2,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/providers/user_provider.dart';
 import '../../../core/services/api_client.dart';
+import '../../../shared/widgets/user_avatar.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -83,20 +83,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             children: [
               Stack(
                 children: [
-                  ClipOval(
-                    child: _localImage != null
-                        ? Image.file(File(_localImage!),
-                            width: 88, height: 88, fit: BoxFit.cover)
-                        : CachedNetworkImage(
-                            imageUrl: u.profileImageUrl,
-                            width: 88,
-                            height: 88,
-                            fit: BoxFit.cover,
-                            errorWidget: (c, _, _) => Container(
-                                width: 88,
-                                height: 88,
-                                color: AppColors.borderLight)),
-                  ),
+                  _localImage != null
+                      ? ClipOval(
+                          child: Image.file(File(_localImage!),
+                              width: 88, height: 88, fit: BoxFit.cover))
+                      : UserAvatar(
+                          url: u.profileImageUrl, name: u.name, radius: 44),
                   Positioned(
                     bottom: 0,
                     right: 0,
